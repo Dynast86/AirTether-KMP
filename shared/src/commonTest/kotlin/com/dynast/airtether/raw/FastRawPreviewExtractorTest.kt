@@ -135,6 +135,82 @@ class FastRawPreviewExtractorTest {
         assertEquals("70mm", exif.focalLength)
     }
 
+    @Test
+    fun extractsPreviewAndExifFromLargeCr3SkippingMdatWithPartialReads() {
+        val fullPreview = ByteArray(1024) { idx ->
+            when (idx) {
+                0 -> 0xFF.toByte()
+                1 -> 0xD8.toByte()
+                1022 -> 0xFF.toByte()
+                1023 -> 0xD9.toByte()
+                else -> 0x33
+            }
+        }
+        val cmtTiff = buildSyntheticTiff(
+            littleEndian = true,
+            cameraModel = "Canon EOS R5 Mark II",
+            thumbJpeg = null,
+            fullJpeg = null,
+        )
+
+        val ftyp = box("ftyp", "crx ".encodeToByteArray() + ByteArray(8))
+        val cmt1 = box("CMT1", cmtTiff)
+        val prvw = box("PRVW", ByteArray(8) + fullPreview)
+        val uuid = box("uuid", ByteArray(16) + cmt1 + prvw)
+        val moov = box("moov", uuid)
+
+        // Simulate a 50 MB mdat box placed BEFORE moov (worst-case offset beyond 256KB header!)
+        val mdatPayloadSize = 50L * 1024L * 1024L
+        val mdatTotalSize = 16L + mdatPayloadSize
+        val mdatHeader = byteArrayOf(
+            0, 0, 0, 1, // size = 1 -> 64-bit extended size follows
+            'm'.code.toByte(), 'd'.code.toByte(), 'a'.code.toByte(), 't'.code.toByte(),
+            ((mdatTotalSize ushr 56) and 0xFF).toByte(),
+            ((mdatTotalSize ushr 48) and 0xFF).toByte(),
+            ((mdatTotalSize ushr 40) and 0xFF).toByte(),
+            ((mdatTotalSize ushr 32) and 0xFF).toByte(),
+            ((mdatTotalSize ushr 24) and 0xFF).toByte(),
+            ((mdatTotalSize ushr 16) and 0xFF).toByte(),
+            ((mdatTotalSize ushr 8) and 0xFF).toByte(),
+            (mdatTotalSize and 0xFF).toByte(),
+        )
+
+        val mdatOffset = ftyp.size.toLong()
+        val moovOffset = mdatOffset + mdatTotalSize
+        val totalFileSize = moovOffset + moov.size.toLong()
+
+        var bytesRead = 0L
+        val result = extractor.extractFromRandomAccess(
+            totalSize = totalFileSize,
+            isRaw = true,
+            readSlice = { offset, maxBytes ->
+                val clampedLen = minOf(maxBytes.toLong(), totalFileSize - offset).toInt()
+                if (clampedLen <= 0) return@extractFromRandomAccess null
+                bytesRead += clampedLen.toLong()
+                ByteArray(clampedLen) { i ->
+                    val abs = offset + i
+                    when {
+                        abs < ftyp.size -> ftyp[abs.toInt()]
+                        abs < mdatOffset + mdatHeader.size -> mdatHeader[(abs - mdatOffset).toInt()]
+                        abs >= moovOffset && abs < totalFileSize -> moov[(abs - moovOffset).toInt()]
+                        else -> 0
+                    }
+                }
+            },
+        )
+
+        val extracted = assertNotNull(result)
+        assertContentEquals(fullPreview, extracted.previewJpegBytes)
+        val exif = assertNotNull(extracted.exif)
+        assertEquals("Canon EOS R5 Mark II", exif.cameraModel)
+        assertEquals("1/640s", exif.shutterSpeed)
+        assertEquals("f/2.8", exif.aperture)
+        assertEquals(64, exif.iso)
+        assertEquals("70mm", exif.focalLength)
+        // Prove we read well under 512KB total out of a 50MB+ CR3 file
+        kotlin.test.assertTrue(bytesRead < 512L * 1024L, "Expected partial read < 512KB, actual=$bytesRead")
+    }
+
     private fun box(type: String, payload: ByteArray): ByteArray {
         val size = 8 + payload.size
         val header = byteArrayOf(

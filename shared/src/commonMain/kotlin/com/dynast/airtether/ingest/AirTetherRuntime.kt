@@ -38,6 +38,7 @@ object AirTetherRuntime {
         FtpIngestService(
             photoStorage = photoStorage,
             advertisedHost = resolveLocalIpAddress(),
+            hostProvider = ::resolveLocalIpAddress,
         )
     }
     val ftpHostController: FtpHostController by lazy {

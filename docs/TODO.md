@@ -8,18 +8,19 @@
 
 ## P0. 핵심 파이프라인 완성 & 실기기 검증 (최우선)
 
-- [ ] **Android `content://` URI 부분 읽기 및 EXIF/프리뷰 추출 지원**
-  - 현재 `RandomAccessFileSlice.android.kt`가 `content://` URI에 대해 `null`을 반환하고, `FastRawPreviewExtractor` fallback도 `SystemFileSystem`만 지원함.
-  - `ContentResolver.openFileDescriptor(uri, "r")` + `FileChannel` 기반으로 MediaStore 저장 파일에서도 256KB 헤더 부분 읽기 및 프리뷰 오프셋 점프가 동작하도록 구현.
-- [ ] **Canon CR3 (ISOBMFF) 부분 읽기 최적화**
-  - 현재 TIFF 계열(NEF/ARW/CR2/DNG)만 부분 읽기를 사용하고, CR3는 전체 파일을 메모리에 로드하는 fallback을 사용 중.
-  - ISOBMFF 박스 헤더만 seek하며 `PRVW`, `CMT1`, `CMT2`를 추출하도록 개선해 50MB+ CR3 메모리 사용량 절감.
-- [ ] **Android USB-C PTP 실기기 E2E 검증**
+- [x] **Android `content://` URI 부분 읽기 및 EXIF/프리뷰 추출 지원**
+  - `RandomAccessFileSlice.android.kt`에 `ContentResolver.openFileDescriptor(..., "r")` + `FileChannel` 기반 부분 읽기 및 파일 크기 조회 구현 (non-seekable 스트림 fallback 포함).
+  - `FastRawPreviewExtractor.kt`에서 `content://` fallback 시 `SystemFileSystem` 대신 `readFileSlice`를 사용하도록 보완.
+- [x] **Canon CR3 (ISOBMFF) 부분 읽기 최적화**
+  - `IsobmffCr3Parser.parsePartial()` 구현: ISOBMFF 박스 헤더만 seek하며 50MB+ `mdat`를 스킵하고 `CMT1`~`CMT4` EXIF와 최대 `PRVW`/`THMB` JPEG만 선택적으로 추출.
+  - `FastRawPreviewExtractorTest`에 50MB `mdat` 스킵(<512KB 읽기) 회귀 테스트 추가.
+- [x] **FTP `advertisedHost` Wi-Fi IP 동적 갱신 지원**
+  - `FtpIngestService`에 `hostProvider` 및 `refreshAdvertisedHost()` 추가, `AirTetherRuntime`에서 `::resolveLocalIpAddress` 연동 (`FtpIngestServiceJvmTest` 검증 완료).
+- [ ] **Android USB-C PTP 실기기 E2E 검증** *(실기기 추후 진행)*
   - Nikon 바디 실기기 연결 후 `AndroidUsbPtpMonitor` 권한 획득, `UsbPtpTransport` 세션 수립, `GetEvent` 폴링(350ms), 신규 촬영 이미지 수신, LiveView 프레임 레이트 및 원격 셔터 동작 검증.
-- [ ] **FTP (Port 2121/2122) 실기기 전송 안정성 검증**
+- [ ] **FTP (Port 2121/2122) 실기기 전송 안정성 검증** *(실기기 추후 진행)*
   - 대용량 RAW(50MB+) 연속 촬영 시 전송 안정성, 실패 재시도, Android `AirTetherFtpService` 백그라운드 유지 검증.
-  - Wi-Fi 네트워크 변경 시 `FtpIngestService.advertisedHost` IP가 동적으로 갱신되도록 보완.
-- [ ] **iOS 실기기 검증**
+- [ ] **iOS 실기기 검증** *(실기기 추후 진행)*
   - Xcode 빌드 후 `IosNetworkIpBridge`(Wi-Fi IPv4 조회), `IosPhotoLibraryBridge`(`PHPhotoLibrary` 저장), FTP 수신 및 백그라운드/화면 잠금 정책 검증.
 
 ---

@@ -114,4 +114,32 @@ class FtpIngestServiceJvmTest {
             }
         }
     }
+
+    @Test
+    fun dynamicHostProviderRefreshesServerStatusIp() = runBlocking {
+        withTimeout(10_000) {
+            val tempDir = Files.createTempDirectory("airtether-ftp-ip-test").toFile()
+            var currentIp = "192.168.10.20"
+            val service = FtpIngestService(
+                photoStorage = JvmPhotoStorage(tempDir),
+                bindHost = "127.0.0.1",
+                advertisedHost = "127.0.0.1",
+                hostProvider = { currentIp },
+            )
+            try {
+                service.startFtpServer(port = 0)
+                val running1 = service.serverStatus.value as ServerStatus.Running
+                assertEquals("192.168.10.20", running1.ipAddress)
+
+                currentIp = "172.20.10.4"
+                assertEquals("172.20.10.4", service.refreshAdvertisedHost())
+                val running2 = service.serverStatus.value as ServerStatus.Running
+                assertEquals("172.20.10.4", running2.ipAddress)
+            } finally {
+                service.stopFtpServer()
+                tempDir.deleteRecursively()
+            }
+        }
+    }
 }
+

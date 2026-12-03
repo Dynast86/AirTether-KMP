@@ -18,44 +18,85 @@ class FastRawPreviewExtractor : RawPreviewExtractor {
 
     override suspend fun extract(filePath: String, isRaw: Boolean): ExtractedPreview {
         val totalSize = fileByteSize(filePath)
-        val headerSlice = readFileSlice(filePath, offset = 0L, maxBytes = HEADER_SLICE_BYTES)
-
-        if (headerSlice != null && totalSize > 0L) {
-            val headerReader = BinaryByteReader(headerSlice)
-            if (!isRaw) {
-                return extractFromJpeg(headerReader)
-            }
-            if (!IsobmffCr3Parser.isIsobmff(headerReader)) {
-                val located = TiffExifParser.parseWithLocation(
-                    reader = headerReader,
-                    extractPreview = true,
-                    totalFileLength = totalSize,
-                )
-                if (located.previewJpegBytes != null) {
-                    return ExtractedPreview(located.previewJpegBytes, located.exif)
-                }
-                val offset = located.previewOffset
-                val length = located.previewLength
-                if (offset != null && length != null && length > 0) {
-                    val rangeBytes = readFileSlice(filePath, offset, length)
-                    if (rangeBytes != null && rangeBytes.size >= 2 &&
-                        (rangeBytes[0].toInt() and 0xFF) == 0xFF &&
-                        (rangeBytes[1].toInt() and 0xFF) == 0xD8
-                    ) {
-                        return ExtractedPreview(rangeBytes, located.exif)
-                    }
-                }
-            }
+        if (totalSize > 0L) {
+            val partial = extractFromRandomAccess(
+                totalSize = totalSize,
+                isRaw = isRaw,
+                readSlice = { offset, maxBytes -> readFileSlice(filePath, offset, maxBytes) },
+            )
+            if (partial != null) return partial
         }
 
-        // Fallback for content:// URIs, CR3 ISOBMFF boxes, or headers > 256KB
-        val path = Path(filePath.removePrefix("file://"))
+        // Fallback for non-standard headers > 256KB
+        val cleanPath = filePath.removePrefix("file://")
+        if (cleanPath.startsWith("content://")) {
+            if (totalSize in 1L..MAX_FALLBACK_FULL_READ_BYTES) {
+                val bytes = readFileSlice(filePath, offset = 0L, maxBytes = totalSize.toInt())
+                if (bytes != null) return extractFromBytes(bytes, isRaw = isRaw)
+            }
+            return ExtractedPreview(previewJpegBytes = null, exif = null)
+        }
+
+        val path = Path(cleanPath)
         if (!SystemFileSystem.exists(path)) {
             return ExtractedPreview(previewJpegBytes = null, exif = null)
         }
         val bytes = SystemFileSystem.source(path).buffered().use { it.readByteArray() }
         return extractFromBytes(bytes, isRaw = isRaw)
     }
+
+    internal fun extractFromRandomAccess(
+        totalSize: Long,
+        isRaw: Boolean,
+        readSlice: (offset: Long, maxBytes: Int) -> ByteArray?,
+    ): ExtractedPreview? {
+        if (totalSize <= 0L) return null
+        val headerSlice = readSlice(0L, HEADER_SLICE_BYTES) ?: return null
+        val headerReader = BinaryByteReader(headerSlice)
+
+        if (!isRaw) {
+            return extractFromJpeg(headerReader)
+        }
+
+        if (IsobmffCr3Parser.isIsobmff(headerReader)) {
+            val cr3Result = IsobmffCr3Parser.parsePartial(
+                totalLength = totalSize,
+                readSlice = { offset, maxBytes ->
+                    if (offset >= 0L && offset + maxBytes <= headerSlice.size.toLong()) {
+                        headerSlice.copyOfRange(offset.toInt(), (offset + maxBytes).toInt())
+                    } else {
+                        readSlice(offset, maxBytes)
+                    }
+                },
+            )
+            if (cr3Result.previewJpegBytes != null || cr3Result.exif != null) {
+                return ExtractedPreview(cr3Result.previewJpegBytes, cr3Result.exif)
+            }
+            return null
+        }
+
+        val located = TiffExifParser.parseWithLocation(
+            reader = headerReader,
+            extractPreview = true,
+            totalFileLength = totalSize,
+        )
+        if (located.previewJpegBytes != null) {
+            return ExtractedPreview(located.previewJpegBytes, located.exif)
+        }
+        val offset = located.previewOffset
+        val length = located.previewLength
+        if (offset != null && length != null && length > 0) {
+            val rangeBytes = readSlice(offset, length)
+            if (rangeBytes != null && rangeBytes.size >= 2 &&
+                (rangeBytes[0].toInt() and 0xFF) == 0xFF &&
+                (rangeBytes[1].toInt() and 0xFF) == 0xD8
+            ) {
+                return ExtractedPreview(rangeBytes, located.exif)
+            }
+        }
+        return null
+    }
+
 
     fun extractFromBytes(bytes: ByteArray, isRaw: Boolean): ExtractedPreview {
         val reader = BinaryByteReader(bytes)
@@ -108,5 +149,6 @@ class FastRawPreviewExtractor : RawPreviewExtractor {
 
     companion object {
         private const val HEADER_SLICE_BYTES = 256 * 1024
+        private const val MAX_FALLBACK_FULL_READ_BYTES = 64L * 1024L * 1024L
     }
 }

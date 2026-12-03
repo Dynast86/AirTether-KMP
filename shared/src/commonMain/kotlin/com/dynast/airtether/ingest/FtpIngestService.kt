@@ -44,6 +44,7 @@ class FtpIngestService(
     private val advertisedHost: String = "127.0.0.1",
     private val passivePort: Int = 2122,
     private val ioContext: CoroutineContext = Dispatchers.Default,
+    private val hostProvider: () -> String = { advertisedHost },
 ) : IngestService {
 
     private val _serverStatus = MutableStateFlow<ServerStatus>(ServerStatus.Stopped)
@@ -61,6 +62,20 @@ class FtpIngestService(
     var boundPort: Int? = null
         private set
 
+    fun refreshAdvertisedHost(): String {
+        val resolved = resolveCurrentAdvertisedHost()
+        val currentPort = boundPort
+        if (currentPort != null && _serverStatus.value is ServerStatus.Running) {
+            _serverStatus.value = ServerStatus.Running(ipAddress = resolved, port = currentPort)
+        }
+        return resolved
+    }
+
+    private fun resolveCurrentAdvertisedHost(): String {
+        val candidate = runCatching { hostProvider() }.getOrNull()?.trim()
+        return if (!candidate.isNullOrEmpty()) candidate else advertisedHost
+    }
+
     override suspend fun startFtpServer(port: Int) {
         if (_serverStatus.value is ServerStatus.Running || _serverStatus.value is ServerStatus.Starting) {
             return
@@ -74,7 +89,10 @@ class FtpIngestService(
             selectorManager = selector
             serverSocket = server
             boundPort = actualPort
-            _serverStatus.value = ServerStatus.Running(ipAddress = advertisedHost, port = actualPort)
+            _serverStatus.value = ServerStatus.Running(
+                ipAddress = resolveCurrentAdvertisedHost(),
+                port = actualPort,
+            )
 
             acceptJob = scope.launch {
                 while (isActive) {
@@ -265,12 +283,13 @@ class FtpIngestService(
     }
 
     private fun resolvePasvIp(controlSocket: Socket): String {
+        val fallbackHost = resolveCurrentAdvertisedHost()
         val localHost = (controlSocket.localAddress as? InetSocketAddress)?.hostname
         val candidate = when {
-            localHost == null -> advertisedHost
-            localHost == "0.0.0.0" || localHost == "::" || localHost == "0:0:0:0:0:0:0:0" -> advertisedHost
+            localHost == null -> fallbackHost
+            localHost == "0.0.0.0" || localHost == "::" || localHost == "0:0:0:0:0:0:0:0" -> fallbackHost
             localHost.contains('.') -> localHost
-            else -> advertisedHost
+            else -> fallbackHost
         }
         return if (candidate.split('.').size == 4) candidate else "127.0.0.1"
     }
