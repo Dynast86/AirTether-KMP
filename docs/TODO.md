@@ -1,0 +1,80 @@
+# AirTether-KMP Roadmap & TODO
+
+> 최종 업데이트: 2026-12-02 (기준 커밋: `39101f2`)
+>
+> 이 문서는 **AirTether-KMP**에서 앞으로 진행해야 할 작업을 우선순위별로 추적하고, 완료 시 체크박스를 최신화하기 위한 작업 기록 문서입니다.
+
+---
+
+## P0. 핵심 파이프라인 완성 & 실기기 검증 (최우선)
+
+- [ ] **Android `content://` URI 부분 읽기 및 EXIF/프리뷰 추출 지원**
+  - 현재 `RandomAccessFileSlice.android.kt`가 `content://` URI에 대해 `null`을 반환하고, `FastRawPreviewExtractor` fallback도 `SystemFileSystem`만 지원함.
+  - `ContentResolver.openFileDescriptor(uri, "r")` + `FileChannel` 기반으로 MediaStore 저장 파일에서도 256KB 헤더 부분 읽기 및 프리뷰 오프셋 점프가 동작하도록 구현.
+- [ ] **Canon CR3 (ISOBMFF) 부분 읽기 최적화**
+  - 현재 TIFF 계열(NEF/ARW/CR2/DNG)만 부분 읽기를 사용하고, CR3는 전체 파일을 메모리에 로드하는 fallback을 사용 중.
+  - ISOBMFF 박스 헤더만 seek하며 `PRVW`, `CMT1`, `CMT2`를 추출하도록 개선해 50MB+ CR3 메모리 사용량 절감.
+- [ ] **Android USB-C PTP 실기기 E2E 검증**
+  - Nikon 바디 실기기 연결 후 `AndroidUsbPtpMonitor` 권한 획득, `UsbPtpTransport` 세션 수립, `GetEvent` 폴링(350ms), 신규 촬영 이미지 수신, LiveView 프레임 레이트 및 원격 셔터 동작 검증.
+- [ ] **FTP (Port 2121/2122) 실기기 전송 안정성 검증**
+  - 대용량 RAW(50MB+) 연속 촬영 시 전송 안정성, 실패 재시도, Android `AirTetherFtpService` 백그라운드 유지 검증.
+  - Wi-Fi 네트워크 변경 시 `FtpIngestService.advertisedHost` IP가 동적으로 갱신되도록 보완.
+- [ ] **iOS 실기기 검증**
+  - Xcode 빌드 후 `IosNetworkIpBridge`(Wi-Fi IPv4 조회), `IosPhotoLibraryBridge`(`PHPhotoLibrary` 저장), FTP 수신 및 백그라운드/화면 잠금 정책 검증.
+
+---
+
+## P1. 데이터 계층 · 메모리 · 성능 고도화
+
+- [ ] **이미지 로딩 및 캐싱 최적화 (Coil 3 Multiplatform 도입)**
+  - `AGENTS.md` 스펙에 맞춰 Coil 3 또는 다운샘플링 + LRU 메모리/디스크 캐시 도입.
+  - 수백~수천 장 촬영 시 필름스트립 썸네일 스크롤 성능 확보 및 OOM 방지.
+- [ ] **컬링 저장소 Room KMP(SQLite) 전환 및 세션 분리**
+  - 현재 `LocalCullingRepository`는 `culling_index.tsv` 전체를 매 변경마다 덮어쓰는 구조.
+  - 대량 사진 인덱싱, 필터링/정렬 성능, 동시성 안전성 및 다중 세션 이력 관리를 위해 Room KMP 마이그레이션 검토 및 구현.
+- [ ] **Android MediaStore / 일괄 XMP 사이드카 내보내기**
+  - 현재 Android `content://` 저장 시 `.xmp`가 앱 내부 `xmp/` 디렉토리로 fallback됨.
+  - 사용자가 Lightroom/Capture One에서 바로 불러올 수 있도록 동일 폴더(SAF/MediaStore) 저장 또는 세션 단위 XMP 일괄 내보내기(Export) 기능 구현.
+
+---
+
+## P2. 기능 확장 & 사용자 경험(UX) 개선
+
+- [ ] **프로덕션 초기 상태와 데모/시뮬레이션 모드 분리**
+  - 현재 `App.kt`에서 `autoSimulateInitialTransfer = true`로 고정되어 앱 시작 시 샘플 전송이 자동 실행됨.
+  - 기본 실행은 실제 빈 세션/이전 세션 복원으로 두고, 샘플 시뮬레이션은 디버그/데모 옵션으로 분리.
+- [ ] **무선 PTP/IP (Wi-Fi, Port 15740) 완성**
+  - `TcpIpPtpTransport`에 PTP/IP Init Command/Event 핸드셰이크 및 Event 소켓 수신 루프 구현.
+  - UI에 카메라 IP 입력 및 Wi-Fi PTP 연결 관리 다이얼로그 추가.
+- [ ] **컬링 & 뷰어 기능 고도화**
+  - Pick/Reject 플래그 및 컬러 라벨(Color Label) 지원 (XMP 사이드카 반영 포함).
+  - Desktop / 태블릿 외장 키보드 단축키 (`1~5` 별점, 방향키 이동, `Space` 1:1 줌, `E` EXIF 토글).
+  - 히스토그램 및 하이라이트 클리핑 / 포커스 피킹 오버레이 옵션.
+- [ ] **반응형 레이아웃 & FTP 연결 가이드 UI**
+  - 현재 태블릿 가로(28% / 72%) 고정 레이아웃을 모바일/세로 화면에서도 사용 가능하도록 반응형 대응.
+  - TopBar 또는 연결 패널에 FTP IP/포트 복사 버튼 및 카메라 설정 안내(인증/익명 옵션 포함) 추가.
+- [ ] **`:app-director` 시네마 모니터 모듈 통합 방향 확정**
+  - `:app-director`의 OpenGL ES 3.0 3D LUT / 텔레메트리 HUD를 별도 앱으로 유지할지, `:shared` 메인 앱의 LiveView 모드로 통합할지 결정 후 정리.
+
+---
+
+## P3. 엔지니어링 품질 · CI/CD · 배포 준비
+
+- [ ] **GitHub Actions CI 파이프라인 구축**
+  - PR 및 `main` push 시 `:core:nikon-ptp:allTests`, `:shared:jvmTest`, `:shared:testAndroidHostTest`, `:androidApp:assembleDebug` 자동 검증.
+- [ ] **실제 RAW 샘플 픽스처 기반 회귀 테스트 강화**
+  - NEF / ARW / CR2 / CR3 / DNG 헤더 픽스처를 활용한 `FastRawPreviewExtractor` 성능(`<50ms`) 및 정확도 벤치마크 테스트 추가.
+- [ ] **릴리즈 패키징 & 배포 준비**
+  - Android 릴리즈 서명 / R8 규칙, 앱 아이콘 및 스플래시, Desktop 설치 패키지(DMG/MSI), iOS TestFlight 준비.
+
+---
+
+## 완료된 주요 마일스톤 (참고)
+
+- [x] KMP 멀티모듈 아키텍처 및 `domain/port` DIP 인터페이스 정립 (`docs/ARCHITECTURE.md`)
+- [x] 태블릿 가로 2패널 UI (28% 필름스트립 / 72% 메인 뷰어, 핀치/더블탭 줌, EXIF 오버레이, 별점 필터, 세션명 변경)
+- [x] Ktor 기반 FTP 수신 서버 (Port 2121 / Passive 2122) 및 Android ForegroundService (`AirTetherFtpService`)
+- [x] `:core:nikon-ptp` 통합, `NikonPtpSessionAdapter` (`GetEvent` 폴링 포함), Android USB-C 모니터 (`AndroidUsbPtpMonitor`)
+- [x] TIFF/ISOBMFF 임베디드 JPEG & EXIF 추출기 (`FastRawPreviewExtractor`, `RandomAccessFileSlice`)
+- [x] 로컬 컬링 영속화 (`LocalCullingRepository`), XMP 사이드카 생성 (`XmpSidecarGenerator`), 세션명-`PhotoStorage` 동기화
+- [x] iOS 네이티브 브릿지 (`IosNetworkIpBridge`, `IosPhotoLibraryBridge`)
