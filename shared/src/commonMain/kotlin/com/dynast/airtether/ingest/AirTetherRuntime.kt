@@ -78,4 +78,25 @@ object AirTetherRuntime {
         )
         nikonSessionManager.closeSession()
     }
+
+    suspend fun connectWifiPtp(
+        host: String,
+        port: Int = com.dynast.airtether.core.nikonptp.protocol.PtpConstants.PTP_IP_DEFAULT_PORT,
+        autoStartLiveView: Boolean = true,
+    ): Result<Unit> = runCatching {
+        val trimmedHost = host.trim()
+        require(trimmedHost.isNotEmpty()) { "Camera/Phone IP address cannot be empty" }
+        val transport = com.dynast.airtether.core.nikonptp.transport.TcpIpPtpTransport(
+            host = trimmedHost,
+            port = port,
+        )
+        val connected = nikonSessionManager.swapTransport(
+            newTransport = transport,
+            autoStartLiveView = autoStartLiveView,
+        )
+        if (!connected) {
+            error("Failed to connect to PTP/IP at $trimmedHost:$port")
+        }
+    }
 }
+

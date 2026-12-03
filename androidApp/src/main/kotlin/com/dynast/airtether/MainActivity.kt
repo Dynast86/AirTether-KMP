@@ -59,7 +59,16 @@ class MainActivity : ComponentActivity() {
         requestNotificationPermissionIfNeeded()
 
         setContent {
-            App()
+            App(
+                onOpenVirtualCamera = {
+                    startActivity(
+                        android.content.Intent(
+                            this@MainActivity,
+                            com.dynast.airtether.camera.VirtualCameraActivity::class.java,
+                        )
+                    )
+                }
+            )
         }
     }
 

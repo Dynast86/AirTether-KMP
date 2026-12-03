@@ -44,9 +44,10 @@
 - [ ] **프로덕션 초기 상태와 데모/시뮬레이션 모드 분리**
   - 현재 `App.kt`에서 `autoSimulateInitialTransfer = true`로 고정되어 앱 시작 시 샘플 전송이 자동 실행됨.
   - 기본 실행은 실제 빈 세션/이전 세션 복원으로 두고, 샘플 시뮬레이션은 디버그/데모 옵션으로 분리.
-- [ ] **무선 PTP/IP (Wi-Fi, Port 15740) 완성**
-  - `TcpIpPtpTransport`에 PTP/IP Init Command/Event 핸드셰이크 및 Event 소켓 수신 루프 구현.
-  - UI에 카메라 IP 입력 및 Wi-Fi PTP 연결 관리 다이얼로그 추가.
+- [x] **무선 PTP/IP (Wi-Fi, Port 15740) 및 테스트용 가상 폰 카메라 (`Phone -> Desktop/Tablet`)**
+  - `VirtualNikonPtpServer` (`:core:nikon-ptp`) + Android Camera2 기반 `VirtualCameraActivity` (`:androidApp` `Phone Cam` 버튼) 구현.
+  - `AirTetherRuntime.connectWifiPtp` + `TetheringTopBar` `Wi-Fi PTP` IP/Port 연결 다이얼로그 구현 (`VirtualNikonPtpServerTest` 루프백 LiveView/셔터/사진 수신 E2E 검증 완료).
+  - *(추후 실제 Nikon Wi-Fi 바디 연동 시 표준 PTP/IP Init Command/Event 핸드셰이크 보완 예정)*
 - [ ] **컬링 & 뷰어 기능 고도화**
   - Pick/Reject 플래그 및 컬러 라벨(Color Label) 지원 (XMP 사이드카 반영 포함).
   - Desktop / 태블릿 외장 키보드 단축키 (`1~5` 별점, 방향키 이동, `Space` 1:1 줌, `E` EXIF 토글).

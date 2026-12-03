@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -49,6 +50,7 @@ class TcpIpPtpTransport(
     private var eventSocket: Socket? = null
     private var commandReadChannel: ByteReadChannel? = null
     private var commandWriteChannel: ByteWriteChannel? = null
+    private val transactionMutex = kotlinx.coroutines.sync.Mutex()
 
     override suspend fun connect() = withContext(ioDispatcher) {
         if (_isConnected.value) return@withContext
@@ -62,7 +64,7 @@ class TcpIpPtpTransport(
         commandWriteChannel = cmdSock.openWriteChannel(autoFlush = true)
 
         // Secondary Event TCP Socket (Port 15740)
-        val evtSock = aSocket(selector).tcp().connect(host, port)
+        val evtSock = runCatching { aSocket(selector).tcp().connect(host, port) }.getOrNull()
         eventSocket = evtSock
 
         _isConnected.value = true
@@ -84,17 +86,18 @@ class TcpIpPtpTransport(
         command: PtpCommandPacket,
         outboundData: ByteArray?
     ): PtpTransactionResult = withContext(ioDispatcher) {
-        val writeChannel = checkNotNull(commandWriteChannel) {
-            "TcpIpPtpTransport is not connected to $host:$port"
-        }
-        val readChannel = checkNotNull(commandReadChannel) {
-            "TcpIpPtpTransport read channel is not initialized"
-        }
+        transactionMutex.withLock {
+            val writeChannel = checkNotNull(commandWriteChannel) {
+                "TcpIpPtpTransport is not connected to $host:$port"
+            }
+            val readChannel = checkNotNull(commandReadChannel) {
+                "TcpIpPtpTransport read channel is not initialized"
+            }
 
-        // 1. Send Command Packet
-        val commandBytes = command.toLittleEndianBytes()
-        writeChannel.writeFully(commandBytes, 0, commandBytes.size)
-        writeChannel.flush()
+            // 1. Send Command Packet
+            val commandBytes = command.toLittleEndianBytes()
+            writeChannel.writeFully(commandBytes, 0, commandBytes.size)
+            writeChannel.flush()
 
         // 2. Send Optional Outbound Data Packet
         if (outboundData != null) {
@@ -128,6 +131,7 @@ class TcpIpPtpTransport(
                 response = responsePacket,
                 dataPayload = ByteArray(0)
             )
+        }
         }
     }
 

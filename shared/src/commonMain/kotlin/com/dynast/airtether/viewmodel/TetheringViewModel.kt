@@ -44,6 +44,7 @@ sealed interface TetheringIntent {
     data object TogglePtpSession : TetheringIntent
     data object ToggleLiveView : TetheringIntent
     data object TriggerPtpShutter : TetheringIntent
+    data class ConnectWifiPtp(val host: String, val port: Int = 15740) : TetheringIntent
 }
 
 /**
@@ -71,6 +72,7 @@ class TetheringViewModel(
     private val ftpHostController: FtpHostController? = null,
     private val ptpSessionManager: PtpSessionManager? = null,
     private val ptpIngestionEvents: Flow<IngestionEvent>? = null,
+    private val onConnectWifiPtp: (suspend (host: String, port: Int) -> Result<Unit>)? = null,
 ) : ViewModel() {
 
     private val scope: CoroutineScope = coroutineScope ?: runCatching {
@@ -130,6 +132,24 @@ class TetheringViewModel(
             TetheringIntent.TogglePtpSession -> handleTogglePtpSession()
             TetheringIntent.ToggleLiveView -> handleToggleLiveView()
             TetheringIntent.TriggerPtpShutter -> handleTriggerPtpShutter()
+            is TetheringIntent.ConnectWifiPtp -> handleConnectWifiPtp(intent.host, intent.port)
+        }
+    }
+
+    private fun handleConnectWifiPtp(host: String, port: Int) {
+        val connector = onConnectWifiPtp ?: return
+        val trimmed = host.trim()
+        if (trimmed.isEmpty()) return
+        scope.launch {
+            _uiState.update { it.copy(ptpErrorMessage = null, ptpEndpointLabel = "$trimmed:$port") }
+            val result = connector(trimmed, port)
+            if (result.isFailure) {
+                _uiState.update {
+                    it.copy(
+                        ptpErrorMessage = result.exceptionOrNull()?.message ?: "Wi-Fi PTP connection failed",
+                    )
+                }
+            }
         }
     }
 

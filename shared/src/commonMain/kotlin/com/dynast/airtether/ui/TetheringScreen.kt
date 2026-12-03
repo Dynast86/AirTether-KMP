@@ -27,6 +27,7 @@ import com.dynast.airtether.viewmodel.TetheringViewModel
 @Composable
 fun TetheringScreen(
     viewModel: TetheringViewModel = viewModel { TetheringViewModel() },
+    onOpenVirtualCamera: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -34,6 +35,7 @@ fun TetheringScreen(
     TetheringScreenContent(
         uiState = uiState,
         onIntent = viewModel::onIntent,
+        onOpenVirtualCamera = onOpenVirtualCamera,
         modifier = modifier
     )
 }
@@ -42,6 +44,7 @@ fun TetheringScreen(
 fun TetheringScreenContent(
     uiState: TetheringUiState,
     onIntent: (TetheringIntent) -> Unit,
+    onOpenVirtualCamera: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -60,6 +63,8 @@ fun TetheringScreenContent(
             hasMockItems = uiState.hasMockItems,
             isPtpConnected = uiState.isPtpConnected,
             isLiveViewActive = uiState.isLiveViewActive,
+            ptpEndpointLabel = uiState.ptpEndpointLabel,
+            ptpErrorMessage = uiState.ptpErrorMessage,
             onToggleLiveFollow = { onIntent(TetheringIntent.ToggleLiveFollow) },
             onToggleExifOverlay = { onIntent(TetheringIntent.ToggleExifOverlay) },
             onSimulateIncomingPhoto = { onIntent(TetheringIntent.SimulateIncomingPhoto) },
@@ -68,7 +73,9 @@ fun TetheringScreenContent(
             onClearMockItems = { onIntent(TetheringIntent.ClearMockItems) },
             onTogglePtpSession = { onIntent(TetheringIntent.TogglePtpSession) },
             onToggleLiveView = { onIntent(TetheringIntent.ToggleLiveView) },
-            onTriggerShutter = { onIntent(TetheringIntent.TriggerPtpShutter) }
+            onTriggerShutter = { onIntent(TetheringIntent.TriggerPtpShutter) },
+            onConnectWifiPtp = { host, port -> onIntent(TetheringIntent.ConnectWifiPtp(host, port)) },
+            onOpenVirtualCamera = onOpenVirtualCamera
         )
 
         // 2-Panel Landscape Split Layout (Left 28% Filmstrip : Right 72% Main Viewer)

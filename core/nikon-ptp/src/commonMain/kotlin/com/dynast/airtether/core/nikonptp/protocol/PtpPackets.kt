@@ -190,6 +190,45 @@ object PtpPacketSerializer {
         )
     }
 
+    fun encodeResponse(response: PtpResponsePacket): ByteArray {
+        val totalLength = PtpConstants.PTP_CONTAINER_HEADER_SIZE + (response.params.size * 4)
+        val buffer = Buffer()
+        buffer.writeIntLe(totalLength)
+        buffer.writeShortLe(PtpContainerType.RESPONSE.rawType.toShort())
+        buffer.writeShortLe(response.responseCode.toShort())
+        buffer.writeIntLe(response.transactionId.toInt())
+        for (param in response.params) {
+            buffer.writeIntLe(param.toInt())
+        }
+        return buffer.readByteArray()
+    }
+
+    fun decodeCommand(bytes: ByteArray): PtpCommandPacket {
+        val header = decodeHeader(bytes)
+        require(header.type == PtpContainerType.COMMAND) {
+            "Expected COMMAND container (0x0001), but got ${header.type}"
+        }
+        val paramBytesCount = (bytes.size - PtpConstants.PTP_CONTAINER_HEADER_SIZE).coerceAtLeast(0)
+        val paramCount = paramBytesCount / 4
+        val params = ArrayList<UInt>(paramCount)
+        if (paramCount > 0) {
+            val buffer = Buffer()
+            buffer.write(
+                bytes,
+                PtpConstants.PTP_CONTAINER_HEADER_SIZE,
+                PtpConstants.PTP_CONTAINER_HEADER_SIZE + (paramCount * 4)
+            )
+            repeat(paramCount) {
+                params.add(buffer.readIntLe().toUInt())
+            }
+        }
+        return PtpCommandPacket(
+            opCode = header.code,
+            transactionId = header.transactionId,
+            params = params
+        )
+    }
+
     /**
      * Parses the payload of Nikon's `0x90C7` (GetEvent) command:
      * - First 2 bytes (Little-Endian UShort): number of event entries.
@@ -216,4 +255,15 @@ object PtpPacketSerializer {
         }
         return events
     }
+
+    fun encodeNikonGetEventPayload(events: List<PtpEventPacket>): ByteArray {
+        val buffer = Buffer()
+        buffer.writeShortLe(events.size.toShort())
+        for (event in events) {
+            buffer.writeShortLe(event.eventCode.toShort())
+            buffer.writeIntLe(event.parameter.toInt())
+        }
+        return buffer.readByteArray()
+    }
 }
+

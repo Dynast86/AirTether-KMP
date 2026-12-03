@@ -10,7 +10,9 @@ import com.dynast.airtether.viewmodel.TetheringViewModel
 
 @Composable
 @Preview
-fun App() {
+fun App(
+    onOpenVirtualCamera: (() -> Unit)? = null,
+) {
     AirTetherTheme {
         val vm = viewModel {
             TetheringViewModel(
@@ -22,8 +24,15 @@ fun App() {
                 ftpHostController = AirTetherRuntime.ftpHostController,
                 ptpSessionManager = AirTetherRuntime.ptpSessionAdapter,
                 ptpIngestionEvents = AirTetherRuntime.ptpSessionAdapter.ingestionEvents,
+                onConnectWifiPtp = { host, port ->
+                    AirTetherRuntime.connectWifiPtp(host = host, port = port, autoStartLiveView = true)
+                },
             )
         }
-        TetheringScreen(viewModel = vm)
+        TetheringScreen(
+            viewModel = vm,
+            onOpenVirtualCamera = onOpenVirtualCamera,
+        )
     }
 }
+

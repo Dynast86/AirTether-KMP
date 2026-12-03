@@ -97,7 +97,9 @@ data class TetheringUiState(
     val minRatingFilter: Int = 0,
     val isPtpConnected: Boolean = false,
     val isLiveViewActive: Boolean = false,
-    val liveViewFrame: com.dynast.airtether.domain.port.LiveViewFramePacket? = null
+    val liveViewFrame: com.dynast.airtether.domain.port.LiveViewFramePacket? = null,
+    val ptpEndpointLabel: String? = null,
+    val ptpErrorMessage: String? = null
 ) {
     val visibleItems: List<TetherMediaItem>
         get() = if (minRatingFilter <= 0) items else items.filter { it.rating >= minRatingFilter }

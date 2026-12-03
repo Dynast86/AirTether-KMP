@@ -164,4 +164,33 @@ object LiveViewHeaderParser {
         bytes[offset + 2] = ((value ushr 8) and 0xFF).toByte()
         bytes[offset + 3] = (value and 0xFF).toByte()
     }
+
+    fun buildLiveViewPayload(
+        jpegBytes: ByteArray,
+        width: Int = 960,
+        height: Int = 540,
+        fNumberHundredths: Int = 280,
+        shutterNumerator: Int = 1,
+        shutterDenominator: Int = 125,
+        iso: Int = 400,
+    ): ByteArray {
+        val payload = ByteArray(HEADER_SIZE + jpegBytes.size)
+        writeUInt16Be(payload, OFFSET_JPEG_WIDTH, width)
+        writeUInt16Be(payload, OFFSET_JPEG_HEIGHT, height)
+        writeUInt16Be(payload, OFFSET_CAMERA_MAX_WIDTH, width)
+        writeUInt16Be(payload, OFFSET_CAMERA_MAX_HEIGHT, height)
+        writeUInt16Be(payload, OFFSET_AF_LEFT, width / 2 - width / 12)
+        writeUInt16Be(payload, OFFSET_AF_TOP, height / 2 - height / 12)
+        writeUInt16Be(payload, OFFSET_AF_WIDTH, width / 6)
+        writeUInt16Be(payload, OFFSET_AF_HEIGHT, height / 6)
+        writeInt32Be(payload, OFFSET_AF_STATUS, 1) // Matched Green
+        writeUInt16Be(payload, OFFSET_F_NUMBER, fNumberHundredths)
+        writeUInt16Be(payload, OFFSET_SHUTTER_NUM, shutterNumerator)
+        writeUInt16Be(payload, OFFSET_SHUTTER_DEN, shutterDenominator)
+        writeInt32Be(payload, OFFSET_ISO, iso)
+        payload[OFFSET_MOVIE_FPS_CODE] = 2 // 29.97p
+        jpegBytes.copyInto(payload, destinationOffset = HEADER_SIZE)
+        return payload
+    }
 }
+

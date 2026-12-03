@@ -55,6 +55,8 @@ fun TetheringTopBar(
     hasMockItems: Boolean,
     isPtpConnected: Boolean,
     isLiveViewActive: Boolean,
+    ptpEndpointLabel: String? = null,
+    ptpErrorMessage: String? = null,
     onToggleLiveFollow: () -> Unit,
     onToggleExifOverlay: () -> Unit,
     onSimulateIncomingPhoto: () -> Unit,
@@ -64,10 +66,98 @@ fun TetheringTopBar(
     onTogglePtpSession: () -> Unit,
     onToggleLiveView: () -> Unit,
     onTriggerShutter: () -> Unit,
+    onConnectWifiPtp: (host: String, port: Int) -> Unit = { _, _ -> },
+    onOpenVirtualCamera: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var isEditingSessionName by remember { mutableStateOf(false) }
     var draftSessionName by remember(sessionName) { mutableStateOf(sessionName) }
+    var isConnectingWifiPtp by remember { mutableStateOf(false) }
+    var draftPtpHost by remember { mutableStateOf("192.168.0.") }
+    var draftPtpPort by remember { mutableStateOf("15740") }
+
+    if (isConnectingWifiPtp) {
+        AlertDialog(
+            onDismissRequest = { isConnectingWifiPtp = false },
+            containerColor = StudioSurface,
+            titleContentColor = StudioTextPrimary,
+            textContentColor = StudioTextSecondary,
+            title = {
+                Text(
+                    text = "Connect Wi-Fi PTP / Virtual Phone Cam",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                androidx.compose.foundation.layout.Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "Enter Nikon camera or Phone Virtual Camera IP address on the same Wi-Fi.",
+                        fontSize = 12.sp,
+                        color = StudioTextSecondary
+                    )
+                    OutlinedTextField(
+                        value = draftPtpHost,
+                        onValueChange = { draftPtpHost = it },
+                        singleLine = true,
+                        label = { Text("IP Address (e.g. 192.168.0.15)") },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = StudioTextPrimary,
+                            unfocusedTextColor = StudioTextPrimary,
+                            focusedBorderColor = StudioPrimary,
+                            unfocusedBorderColor = StudioBorder,
+                            focusedLabelColor = StudioPrimary,
+                            unfocusedLabelColor = StudioTextSecondary,
+                            cursorColor = StudioPrimary
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = draftPtpPort,
+                        onValueChange = { draftPtpPort = it.filter(Char::isDigit) },
+                        singleLine = true,
+                        label = { Text("PTP/IP Port (default 15740)") },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = StudioTextPrimary,
+                            unfocusedTextColor = StudioTextPrimary,
+                            focusedBorderColor = StudioPrimary,
+                            unfocusedBorderColor = StudioBorder,
+                            focusedLabelColor = StudioPrimary,
+                            unfocusedLabelColor = StudioTextSecondary,
+                            cursorColor = StudioPrimary
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (!ptpErrorMessage.isNullOrBlank()) {
+                        Text(
+                            text = ptpErrorMessage,
+                            fontSize = 11.sp,
+                            color = StudioDanger
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = draftPtpHost.trim().isNotEmpty(),
+                    onClick = {
+                        val port = draftPtpPort.toIntOrNull() ?: 15740
+                        onConnectWifiPtp(draftPtpHost.trim(), port)
+                        isConnectingWifiPtp = false
+                    }
+                ) {
+                    Text("Connect & LiveView", color = StudioPrimary, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { isConnectingWifiPtp = false }) {
+                    Text("Cancel", color = StudioTextSecondary)
+                }
+            }
+        )
+    }
 
     if (isEditingSessionName) {
         AlertDialog(
@@ -237,6 +327,46 @@ fun TetheringTopBar(
                             color = StudioTextSecondary
                         )
                     }
+                }
+
+                if (onOpenVirtualCamera != null) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(StudioSecondary.copy(alpha = 0.16f))
+                            .border(1.dp, StudioSecondary.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                            .clickable(onClick = onOpenVirtualCamera)
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Phone Cam",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = StudioSecondary
+                        )
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(StudioSurfaceVariant)
+                        .border(
+                            1.dp,
+                            if (ptpEndpointLabel != null && isPtpConnected) StudioPrimary.copy(alpha = 0.7f) else StudioBorder,
+                            RoundedCornerShape(8.dp)
+                        )
+                        .clickable { isConnectingWifiPtp = true }
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (ptpEndpointLabel != null && isPtpConnected) "Wi-Fi: $ptpEndpointLabel" else "Wi-Fi PTP",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (ptpEndpointLabel != null && isPtpConnected) StudioPrimary else StudioTextSecondary
+                    )
                 }
 
                 LiveViewToggleChip(
