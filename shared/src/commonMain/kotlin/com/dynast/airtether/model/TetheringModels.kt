@@ -94,6 +94,18 @@ enum class ThemeMode {
 }
 
 /**
+ * Signed-in user profile (e.g. Google account for Google Photos sync & top-right avatar).
+ */
+data class UserProfile(
+    val displayName: String? = null,
+    val email: String? = null,
+    val avatarUrl: String? = null
+) {
+    val isSignedIn: Boolean
+        get() = !email.isNullOrBlank()
+}
+
+/**
  * Single source of truth UI state for the Tethering screen (MVI / UDF).
  */
 data class TetheringUiState(
@@ -110,7 +122,8 @@ data class TetheringUiState(
     val ptpEndpointLabel: String? = null,
     val ptpErrorMessage: String? = null,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val isDynamicColorEnabled: Boolean = true
+    val isDynamicColorEnabled: Boolean = true,
+    val userProfile: UserProfile = UserProfile()
 ) {
     val visibleItems: List<TetherMediaItem>
         get() = if (minRatingFilter <= 0) items else items.filter { it.rating >= minRatingFilter }

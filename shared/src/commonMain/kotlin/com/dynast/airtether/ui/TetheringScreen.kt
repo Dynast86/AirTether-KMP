@@ -128,6 +128,7 @@ fun TetheringScreenContent(
                     ptpErrorMessage = uiState.ptpErrorMessage,
                     themeMode = uiState.themeMode,
                     isDynamicColorEnabled = uiState.isDynamicColorEnabled,
+                    userProfile = uiState.userProfile,
                     onSimulateIncomingPhoto = { onIntent(TetheringIntent.SimulateIncomingPhoto) },
                     onToggleServerStatus = { onIntent(TetheringIntent.ToggleServerStatus) },
                     onUpdateSessionName = { name -> onIntent(TetheringIntent.UpdateSessionName(name)) },

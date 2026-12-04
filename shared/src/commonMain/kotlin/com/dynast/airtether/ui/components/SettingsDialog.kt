@@ -3,18 +3,20 @@ package com.dynast.airtether.ui.components
 import airtether_kmp.shared.generated.resources.Res
 import airtether_kmp.shared.generated.resources.menu_appearance_header
 import airtether_kmp.shared.generated.resources.settings_badge_coming_soon
-import airtether_kmp.shared.generated.resources.settings_close
 import airtether_kmp.shared.generated.resources.settings_exif_hud_subtitle
 import airtether_kmp.shared.generated.resources.settings_exif_hud_title
+import airtether_kmp.shared.generated.resources.settings_google_manage_button
 import airtether_kmp.shared.generated.resources.settings_google_photos_subtitle
 import airtether_kmp.shared.generated.resources.settings_google_photos_title
 import airtether_kmp.shared.generated.resources.settings_google_signin_button
 import airtether_kmp.shared.generated.resources.settings_google_signin_notice
+import airtether_kmp.shared.generated.resources.settings_guest_email
+import airtether_kmp.shared.generated.resources.settings_guest_name
 import airtether_kmp.shared.generated.resources.settings_live_follow_subtitle
 import airtether_kmp.shared.generated.resources.settings_live_follow_title
+import airtether_kmp.shared.generated.resources.settings_local_badge
 import airtether_kmp.shared.generated.resources.settings_section_cloud
 import airtether_kmp.shared.generated.resources.settings_section_tethering
-import airtether_kmp.shared.generated.resources.settings_title
 import airtether_kmp.shared.generated.resources.theme_auto_short
 import airtether_kmp.shared.generated.resources.theme_color_harmony_subtitle_android
 import airtether_kmp.shared.generated.resources.theme_color_harmony_subtitle_default
@@ -23,23 +25,27 @@ import airtether_kmp.shared.generated.resources.theme_dark_short
 import airtether_kmp.shared.generated.resources.theme_light_short
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -47,28 +53,124 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.dynast.airtether.model.ThemeMode
+import com.dynast.airtether.model.UserProfile
+import com.dynast.airtether.ui.layout.LocalExpressiveSpacing
+import com.dynast.airtether.ui.layout.expressiveSegmentedItemShape
 import com.dynast.airtether.ui.theme.AirTetherThemeTokens
 import com.dynast.airtether.ui.theme.isPlatformDynamicColorSupported
+import com.dynast.airtether.ui.util.loadImageBitmapFromUri
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Material 3 Expressive Settings modal consolidating Appearance (Light/Dark/Auto + Color Harmony),
- * Tethering & Viewer preferences, and the extensible Cloud Backup (Google Photos) section.
+ * Circular Google-style profile avatar with a 4-color / theme-accent ring.
+ * Renders the user's profile photo when [userProfile.avatarUrl] is present, or a clean monogram fallback.
+ */
+@Composable
+fun ProfileAvatarBadge(
+    userProfile: UserProfile,
+    size: Dp,
+    showSettingsDot: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val avatarBitmap by produceState<ImageBitmap?>(initialValue = null, key1 = userProfile.avatarUrl) {
+        val url = userProfile.avatarUrl
+        value = if (!url.isNullOrBlank()) loadImageBitmapFromUri(url) else null
+    }
+
+    val ringBrush = Brush.sweepGradient(
+        colors = listOf(
+            Color(0xFF4285F4), // Google Blue
+            Color(0xFF34A853), // Google Green
+            Color(0xFFFBBC05), // Google Yellow
+            Color(0xFFEA4335), // Google Red
+            Color(0xFF4285F4),
+        )
+    )
+
+    Box(
+        modifier = modifier.size(size),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(CircleShape)
+                .border(width = 2.dp, brush = ringBrush, shape = CircleShape)
+                .padding(3.dp)
+                .clip(CircleShape)
+                .background(colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center
+        ) {
+            val bitmap = avatarBitmap
+            if (bitmap != null) {
+                Image(
+                    bitmap = bitmap,
+                    contentDescription = userProfile.displayName ?: "Profile",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                val initial = userProfile.displayName
+                    ?.trim()
+                    ?.firstOrNull()
+                    ?.uppercaseChar()
+                    ?.toString()
+                    ?: "AT"
+                Text(
+                    text = initial,
+                    fontSize = (size.value * 0.34f).sp,
+                    fontWeight = FontWeight.Bold,
+                    color = colorScheme.onPrimaryContainer
+                )
+            }
+        }
+
+        if (showSettingsDot) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .size((size.value * 0.38f).dp)
+                    .clip(CircleShape)
+                    .background(colorScheme.surfaceContainerLowest)
+                    .border(1.dp, colorScheme.outlineVariant, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "⚙",
+                    fontSize = (size.value * 0.22f).sp,
+                    color = colorScheme.onSurface
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Top-right anchored Google-style Account & Settings Popover (360dp on tablets/desktop,
+ * compact card on phones) using Material 3 Expressive segmented white/tonal cards.
  */
 @Composable
 fun AirTetherSettingsDialog(
+    userProfile: UserProfile,
     themeMode: ThemeMode,
     isDynamicColorEnabled: Boolean,
     isLiveFollowEnabled: Boolean,
@@ -81,204 +183,333 @@ fun AirTetherSettingsDialog(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val semantic = AirTetherThemeTokens.semanticColors
+    val spacing = LocalExpressiveSpacing.current
     var showGooglePhotosNotice by remember { mutableStateOf(false) }
 
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = colorScheme.surfaceContainerHigh,
-            border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.6f)),
-            tonalElevation = 6.dp,
-            shadowElevation = 10.dp,
+        // Full-screen scrim box so tapping outside closes the top-right popover
+        Box(
             modifier = Modifier
-                .padding(horizontal = 20.dp, vertical = 24.dp)
-                .fillMaxWidth()
-                .widthIn(max = 520.dp)
+                .fillMaxSize()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss
+                )
         ) {
-            Column(
-                modifier = Modifier
+            val isWide = spacing.breakpoint.isTwoPane
+            val popoverModifier = if (isWide) {
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(
+                        top = spacing.topBarHeight + 18.dp,
+                        end = spacing.windowMargin,
+                        bottom = 24.dp
+                    )
+                    .width(360.dp)
+            } else {
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(
+                        top = spacing.topBarHeight + 16.dp,
+                        start = 16.dp,
+                        end = 16.dp,
+                        bottom = 24.dp
+                    )
+                    .widthIn(max = 380.dp)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+            }
+
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = colorScheme.surfaceContainer,
+                border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                tonalElevation = 4.dp,
+                shadowElevation = 12.dp,
+                modifier = popoverModifier.clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {} // Consume taps inside popover
+                )
             ) {
-                // Header
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = "⚙",
-                            fontSize = 18.sp,
-                            color = colorScheme.primary
-                        )
-                        Text(
-                            text = stringResource(Res.string.settings_title),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = colorScheme.onSurface
-                        )
-                    }
-
-                    FilledTonalButton(
-                        onClick = onDismiss,
-                        shape = CircleShape
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.settings_close),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-
-                // Section 1: Appearance (System / Light / Dark + Color Harmony)
-                SettingsSectionCard(
-                    title = stringResource(Res.string.menu_appearance_header)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(CircleShape)
-                            .background(colorScheme.surfaceContainerHighest)
-                            .padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        ThemeModeSegmentPill(
-                            icon = "◐",
-                            label = stringResource(Res.string.theme_auto_short),
-                            selected = themeMode == ThemeMode.SYSTEM,
-                            onClick = { onSetThemeMode(ThemeMode.SYSTEM) },
-                            modifier = Modifier.weight(1f)
-                        )
-                        ThemeModeSegmentPill(
-                            icon = "☀",
-                            label = stringResource(Res.string.theme_light_short),
-                            selected = themeMode == ThemeMode.LIGHT,
-                            onClick = { onSetThemeMode(ThemeMode.LIGHT) },
-                            modifier = Modifier.weight(1f)
-                        )
-                        ThemeModeSegmentPill(
-                            icon = "☾",
-                            label = stringResource(Res.string.theme_dark_short),
-                            selected = themeMode == ThemeMode.DARK,
-                            onClick = { onSetThemeMode(ThemeMode.DARK) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 4.dp),
-                        color = colorScheme.outlineVariant.copy(alpha = 0.6f)
-                    )
-
-                    SettingsSwitchRow(
-                        title = stringResource(Res.string.theme_color_harmony_title),
-                        subtitle = if (isPlatformDynamicColorSupported) {
-                            stringResource(Res.string.theme_color_harmony_subtitle_android)
-                        } else {
-                            stringResource(Res.string.theme_color_harmony_subtitle_default)
-                        },
-                        checked = isDynamicColorEnabled,
-                        onCheckedChange = { onToggleDynamicColor() }
-                    )
-                }
-
-                // Section 2: Tethering & Viewer Preferences
-                SettingsSectionCard(
-                    title = stringResource(Res.string.settings_section_tethering)
-                ) {
-                    SettingsSwitchRow(
-                        title = stringResource(Res.string.settings_live_follow_title),
-                        subtitle = stringResource(Res.string.settings_live_follow_subtitle),
-                        checked = isLiveFollowEnabled,
-                        onCheckedChange = { onToggleLiveFollow() }
-                    )
-
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 2.dp),
-                        color = colorScheme.outlineVariant.copy(alpha = 0.6f)
-                    )
-
-                    SettingsSwitchRow(
-                        title = stringResource(Res.string.settings_exif_hud_title),
-                        subtitle = stringResource(Res.string.settings_exif_hud_subtitle),
-                        checked = isExifOverlayVisible,
-                        onCheckedChange = { onToggleExifOverlay() }
-                    )
-                }
-
-                // Section 3: Cloud Backup (Google Photos via Google Sign-In)
-                SettingsSectionCard(
-                    title = stringResource(Res.string.settings_section_cloud)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.settings_google_photos_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = colorScheme.onSurface
-                        )
+                    // Top-right Close (✕) row matching Google account popover
+                    Box(modifier = Modifier.fillMaxWidth()) {
                         Box(
                             modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .size(30.dp)
                                 .clip(CircleShape)
-                                .background(semantic.warningContainer)
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                                .clickable(onClick = onDismiss),
+                            contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = stringResource(Res.string.settings_badge_coming_soon),
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = semantic.onWarningContainer
+                                text = "✕",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = colorScheme.onSurfaceVariant
                             )
                         }
                     }
 
-                    Text(
-                        text = stringResource(Res.string.settings_google_photos_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colorScheme.onSurfaceVariant
-                    )
-
-                    Spacer(modifier = Modifier.height(2.dp))
-
-                    FilledTonalButton(
-                        onClick = { showGooglePhotosNotice = !showGooglePhotosNotice },
-                        shape = CircleShape,
+                    // Card 1: Profile Card (Google-style avatar + name + email + badge)
+                    Surface(
+                        shape = RoundedCornerShape(22.dp),
+                        color = colorScheme.surfaceContainerLowest,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            text = stringResource(Res.string.settings_google_signin_button),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-
-                    if (showGooglePhotosNotice) {
-                        Box(
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(colorScheme.surfaceContainerHighest)
-                                .padding(10.dp)
+                                .padding(horizontal = 14.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            Text(
-                                text = stringResource(Res.string.settings_google_signin_notice),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colorScheme.onSurfaceVariant
+                            ProfileAvatarBadge(
+                                userProfile = userProfile,
+                                size = 54.dp,
+                                showSettingsDot = false
                             )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = userProfile.displayName
+                                        ?: stringResource(Res.string.settings_guest_name),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = userProfile.email
+                                        ?: stringResource(Res.string.settings_guest_email),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(colorScheme.primaryContainer)
+                                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                                ) {
+                                    Text(
+                                        text = if (userProfile.isSignedIn) "Google" else stringResource(Res.string.settings_local_badge),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = colorScheme.onPrimaryContainer
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Card 2: Google Account Sign-In / Manage Pill
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = colorScheme.surfaceContainerLowest,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .clickable { showGooglePhotosNotice = !showGooglePhotosNotice }
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .clip(CircleShape)
+                                        .background(colorScheme.primaryContainer),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "G",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = colorScheme.primary
+                                    )
+                                }
+                                Text(
+                                    text = if (userProfile.isSignedIn) {
+                                        stringResource(Res.string.settings_google_manage_button)
+                                    } else {
+                                        stringResource(Res.string.settings_google_signin_button)
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colorScheme.onSurface
+                                )
+                            }
+
+                            if (showGooglePhotosNotice) {
+                                Text(
+                                    text = stringResource(Res.string.settings_google_signin_notice),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+
+                    // Group 1: Appearance (Segmented Cards: Theme Mode + Color Harmony)
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        SectionOverline(text = stringResource(Res.string.menu_appearance_header))
+
+                        Surface(
+                            shape = expressiveSegmentedItemShape(index = 0, totalCount = 2, isSelected = false, outerRadius = 18.dp, innerRadius = 4.dp),
+                            color = colorScheme.surfaceContainerLowest,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                ThemeModeSegmentPill(
+                                    icon = "◐",
+                                    label = stringResource(Res.string.theme_auto_short),
+                                    selected = themeMode == ThemeMode.SYSTEM,
+                                    onClick = { onSetThemeMode(ThemeMode.SYSTEM) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                ThemeModeSegmentPill(
+                                    icon = "☀",
+                                    label = stringResource(Res.string.theme_light_short),
+                                    selected = themeMode == ThemeMode.LIGHT,
+                                    onClick = { onSetThemeMode(ThemeMode.LIGHT) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                ThemeModeSegmentPill(
+                                    icon = "☾",
+                                    label = stringResource(Res.string.theme_dark_short),
+                                    selected = themeMode == ThemeMode.DARK,
+                                    onClick = { onSetThemeMode(ThemeMode.DARK) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+
+                        Surface(
+                            shape = expressiveSegmentedItemShape(index = 1, totalCount = 2, isSelected = false, outerRadius = 18.dp, innerRadius = 4.dp),
+                            color = colorScheme.surfaceContainerLowest,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            SettingsSwitchRow(
+                                title = stringResource(Res.string.theme_color_harmony_title),
+                                subtitle = if (isPlatformDynamicColorSupported) {
+                                    stringResource(Res.string.theme_color_harmony_subtitle_android)
+                                } else {
+                                    stringResource(Res.string.theme_color_harmony_subtitle_default)
+                                },
+                                checked = isDynamicColorEnabled,
+                                onCheckedChange = { onToggleDynamicColor() },
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                            )
+                        }
+                    }
+
+                    // Group 2: Tethering & Viewer (Segmented Cards)
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        SectionOverline(text = stringResource(Res.string.settings_section_tethering))
+
+                        Surface(
+                            shape = expressiveSegmentedItemShape(index = 0, totalCount = 2, isSelected = false, outerRadius = 18.dp, innerRadius = 4.dp),
+                            color = colorScheme.surfaceContainerLowest,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            SettingsSwitchRow(
+                                title = stringResource(Res.string.settings_live_follow_title),
+                                subtitle = stringResource(Res.string.settings_live_follow_subtitle),
+                                checked = isLiveFollowEnabled,
+                                onCheckedChange = { onToggleLiveFollow() },
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                            )
+                        }
+
+                        Surface(
+                            shape = expressiveSegmentedItemShape(index = 1, totalCount = 2, isSelected = false, outerRadius = 18.dp, innerRadius = 4.dp),
+                            color = colorScheme.surfaceContainerLowest,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            SettingsSwitchRow(
+                                title = stringResource(Res.string.settings_exif_hud_title),
+                                subtitle = stringResource(Res.string.settings_exif_hud_subtitle),
+                                checked = isExifOverlayVisible,
+                                onCheckedChange = { onToggleExifOverlay() },
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                            )
+                        }
+                    }
+
+                    // Group 3: Cloud Backup (Google Photos Sync)
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        SectionOverline(text = stringResource(Res.string.settings_section_cloud))
+
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = colorScheme.surfaceContainerLowest,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = stringResource(Res.string.settings_google_photos_title),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colorScheme.onSurface
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(semantic.warningContainer)
+                                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(
+                                            text = stringResource(Res.string.settings_badge_coming_soon),
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = semantic.onWarningContainer
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = stringResource(Res.string.settings_google_photos_subtitle),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
@@ -288,28 +519,15 @@ fun AirTetherSettingsDialog(
 }
 
 @Composable
-private fun SettingsSectionCard(
-    title: String,
-    content: @Composable () -> Unit
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(colorScheme.surfaceContainer)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Text(
-            text = title,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.8.sp,
-            color = colorScheme.primary
-        )
-        content()
-    }
+private fun SectionOverline(text: String) {
+    Text(
+        text = text,
+        fontSize = 10.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.8.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 8.dp, bottom = 2.dp, top = 2.dp)
+    )
 }
 
 @Composable
@@ -333,18 +551,18 @@ private fun ThemeModeSegmentPill(
             .clip(CircleShape)
             .background(bgColor)
             .clickable(onClick = onClick)
-            .padding(vertical = 9.dp, horizontal = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+            .padding(vertical = 8.dp, horizontal = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = icon,
-            fontSize = 13.sp,
+            fontSize = 12.sp,
             color = contentColor
         )
         Text(
             text = label,
-            fontSize = 12.sp,
+            fontSize = 11.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             color = contentColor,
             maxLines = 1
@@ -357,16 +575,16 @@ private fun SettingsSwitchRow(
     title: String,
     subtitle: String,
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .clickable { onCheckedChange(!checked) }
-            .padding(vertical = 2.dp),
+            .clickable { onCheckedChange(!checked) },
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -377,7 +595,7 @@ private fun SettingsSwitchRow(
             )
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.labelSmall,
                 color = colorScheme.onSurfaceVariant
             )
         }

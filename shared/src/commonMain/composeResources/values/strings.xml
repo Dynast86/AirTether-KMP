@@ -105,5 +105,9 @@
     <string name="settings_google_photos_subtitle">Sign in with Google to auto-upload tethered photos to a dedicated album.</string>
     <string name="settings_badge_coming_soon">COMING SOON</string>
     <string name="settings_google_signin_button">Sign in with Google</string>
+    <string name="settings_google_manage_button">Manage Google Account</string>
     <string name="settings_google_signin_notice">Google OAuth client ID &amp; Photos Library API (appendonly) setup is required to enable cloud upload.</string>
+    <string name="settings_guest_name">AirTether Guest</string>
+    <string name="settings_guest_email">Not signed in</string>
+    <string name="settings_local_badge">Local</string>
 </resources>

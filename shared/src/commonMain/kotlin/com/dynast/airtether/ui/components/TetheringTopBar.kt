@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dynast.airtether.model.ServerStatus
 import com.dynast.airtether.model.ThemeMode
+import com.dynast.airtether.model.UserProfile
 import com.dynast.airtether.ui.layout.LocalExpressiveSpacing
 import com.dynast.airtether.ui.theme.AirTetherThemeTokens
 import org.jetbrains.compose.resources.stringResource
@@ -81,6 +82,7 @@ fun TetheringTopBar(
     ptpErrorMessage: String? = null,
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     isDynamicColorEnabled: Boolean = true,
+    userProfile: UserProfile = UserProfile(),
     onSimulateIncomingPhoto: () -> Unit,
     onToggleServerStatus: () -> Unit,
     onUpdateSessionName: (String) -> Unit,
@@ -107,6 +109,7 @@ fun TetheringTopBar(
 
     if (isSettingsOpen) {
         AirTetherSettingsDialog(
+            userProfile = userProfile,
             themeMode = themeMode,
             isDynamicColorEnabled = isDynamicColorEnabled,
             isLiveFollowEnabled = isLiveFollowEnabled,
@@ -399,22 +402,16 @@ fun TetheringTopBar(
                     .background(colorScheme.outlineVariant)
             )
 
-            // Fixed Right Settings (Config) Button
-            Box(
+            // Fixed Right Google-Style Profile & Settings Avatar Button
+            ProfileAvatarBadge(
+                userProfile = userProfile,
+                size = 38.dp,
+                showSettingsDot = true,
                 modifier = Modifier
-                    .size(36.dp)
                     .clip(CircleShape)
-                    .background(colorScheme.secondaryContainer)
                     .semantics { contentDescription = settingsLabel }
-                    .clickable { isSettingsOpen = true },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "⚙",
-                    fontSize = 16.sp,
-                    color = colorScheme.onSecondaryContainer
-                )
-            }
+                    .clickable { isSettingsOpen = true }
+            )
         }
     }
 }
