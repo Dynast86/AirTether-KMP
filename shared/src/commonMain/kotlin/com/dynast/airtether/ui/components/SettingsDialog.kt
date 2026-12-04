@@ -12,6 +12,10 @@ import airtether_kmp.shared.generated.resources.settings_google_signin_button
 import airtether_kmp.shared.generated.resources.settings_google_signin_notice
 import airtether_kmp.shared.generated.resources.settings_guest_email
 import airtether_kmp.shared.generated.resources.settings_guest_name
+import airtether_kmp.shared.generated.resources.settings_language_english
+import airtether_kmp.shared.generated.resources.settings_language_korean
+import airtether_kmp.shared.generated.resources.settings_language_system
+import airtether_kmp.shared.generated.resources.settings_language_title
 import airtether_kmp.shared.generated.resources.settings_live_follow_subtitle
 import airtether_kmp.shared.generated.resources.settings_live_follow_title
 import airtether_kmp.shared.generated.resources.settings_local_badge
@@ -82,6 +86,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.dynast.airtether.model.AppLanguage
 import com.dynast.airtether.model.ThemeMode
 import com.dynast.airtether.model.UserProfile
 import com.dynast.airtether.ui.layout.LocalExpressiveSpacing
@@ -205,10 +210,12 @@ fun AirTetherSettingsDialog(
     userProfile: UserProfile,
     themeMode: ThemeMode,
     isDynamicColorEnabled: Boolean,
+    appLanguage: AppLanguage,
     isLiveFollowEnabled: Boolean,
     isExifOverlayVisible: Boolean,
     onSetThemeMode: (ThemeMode) -> Unit,
     onToggleDynamicColor: () -> Unit,
+    onSetAppLanguage: (AppLanguage) -> Unit,
     onToggleLiveFollow: () -> Unit,
     onToggleExifOverlay: () -> Unit,
     onDismiss: () -> Unit,
@@ -469,12 +476,12 @@ fun AirTetherSettingsDialog(
                         }
                     }
 
-                    // Group 1: Appearance (Segmented Cards: Theme Mode + Color Harmony)
+                    // Group 1: Appearance & Language (Segmented Cards: Theme Mode + Color Harmony + Language)
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         SectionOverline(text = stringResource(Res.string.menu_appearance_header))
 
                         Surface(
-                            shape = expressiveSegmentedItemShape(index = 0, totalCount = 2, isSelected = false, outerRadius = 18.dp, innerRadius = 4.dp),
+                            shape = expressiveSegmentedItemShape(index = 0, totalCount = 3, isSelected = false, outerRadius = 18.dp, innerRadius = 4.dp),
                             color = colorScheme.surfaceContainerLowest,
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -509,7 +516,7 @@ fun AirTetherSettingsDialog(
                         }
 
                         Surface(
-                            shape = expressiveSegmentedItemShape(index = 1, totalCount = 2, isSelected = false, outerRadius = 18.dp, innerRadius = 4.dp),
+                            shape = expressiveSegmentedItemShape(index = 1, totalCount = 3, isSelected = false, outerRadius = 18.dp, innerRadius = 4.dp),
                             color = colorScheme.surfaceContainerLowest,
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -524,6 +531,71 @@ fun AirTetherSettingsDialog(
                                 onCheckedChange = { onToggleDynamicColor() },
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                             )
+                        }
+
+                        Surface(
+                            shape = expressiveSegmentedItemShape(index = 2, totalCount = 3, isSelected = false, outerRadius = 18.dp, innerRadius = 4.dp),
+                            color = colorScheme.surfaceContainerLowest,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "🌐  ${stringResource(Res.string.settings_language_title)}",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = when (appLanguage) {
+                                            AppLanguage.SYSTEM -> stringResource(Res.string.settings_language_system)
+                                            AppLanguage.KOREAN -> stringResource(Res.string.settings_language_korean)
+                                            AppLanguage.ENGLISH -> stringResource(Res.string.settings_language_english)
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(CircleShape)
+                                        .background(colorScheme.surfaceContainerHigh)
+                                        .padding(4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    ThemeModeSegmentPill(
+                                        icon = "",
+                                        label = stringResource(Res.string.settings_language_system),
+                                        selected = appLanguage == AppLanguage.SYSTEM,
+                                        onClick = { onSetAppLanguage(AppLanguage.SYSTEM) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    ThemeModeSegmentPill(
+                                        icon = "",
+                                        label = stringResource(Res.string.settings_language_korean),
+                                        selected = appLanguage == AppLanguage.KOREAN,
+                                        onClick = { onSetAppLanguage(AppLanguage.KOREAN) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    ThemeModeSegmentPill(
+                                        icon = "",
+                                        label = stringResource(Res.string.settings_language_english),
+                                        selected = appLanguage == AppLanguage.ENGLISH,
+                                        onClick = { onSetAppLanguage(AppLanguage.ENGLISH) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -652,11 +724,13 @@ private fun ThemeModeSegmentPill(
         horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = icon,
-            fontSize = 12.sp,
-            color = contentColor
-        )
+        if (icon.isNotEmpty()) {
+            Text(
+                text = icon,
+                fontSize = 12.sp,
+                color = contentColor
+            )
+        }
         Text(
             text = label,
             fontSize = 11.sp,

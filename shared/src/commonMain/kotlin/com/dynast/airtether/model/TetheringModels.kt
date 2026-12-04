@@ -94,6 +94,15 @@ enum class ThemeMode {
 }
 
 /**
+ * Application display language override (Follow System / Korean / English).
+ */
+enum class AppLanguage {
+    SYSTEM,
+    KOREAN,
+    ENGLISH
+}
+
+/**
  * Signed-in user profile (e.g. Google account for Google Photos sync & top-right avatar).
  */
 data class UserProfile(
@@ -123,6 +132,7 @@ data class TetheringUiState(
     val ptpErrorMessage: String? = null,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val isDynamicColorEnabled: Boolean = true,
+    val appLanguage: AppLanguage = AppLanguage.SYSTEM,
     val userProfile: UserProfile = UserProfile()
 ) {
     val visibleItems: List<TetherMediaItem>

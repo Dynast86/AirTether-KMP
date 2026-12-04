@@ -206,6 +206,12 @@ class TetheringViewModelTest {
 
         viewModel.onIntent(TetheringIntent.ToggleDynamicColor)
         assertTrue(viewModel.uiState.value.isDynamicColorEnabled)
+
+        assertEquals(com.dynast.airtether.model.AppLanguage.SYSTEM, viewModel.uiState.value.appLanguage)
+        viewModel.onIntent(TetheringIntent.SetAppLanguage(com.dynast.airtether.model.AppLanguage.ENGLISH))
+        assertEquals(com.dynast.airtether.model.AppLanguage.ENGLISH, viewModel.uiState.value.appLanguage)
+        viewModel.onIntent(TetheringIntent.SetAppLanguage(com.dynast.airtether.model.AppLanguage.KOREAN))
+        assertEquals(com.dynast.airtether.model.AppLanguage.KOREAN, viewModel.uiState.value.appLanguage)
     }
 }
 

@@ -8,6 +8,7 @@ import com.dynast.airtether.domain.port.PhotoStorage
 import com.dynast.airtether.domain.port.PtpSessionManager
 import com.dynast.airtether.domain.port.RawPreviewExtractor
 import com.dynast.airtether.ingest.FtpHostController
+import com.dynast.airtether.model.AppLanguage
 import com.dynast.airtether.model.ExifMetadata
 import com.dynast.airtether.model.ServerStatus
 import com.dynast.airtether.model.TetherMediaItem
@@ -48,6 +49,7 @@ sealed interface TetheringIntent {
     data class ConnectWifiPtp(val host: String, val port: Int = 15740) : TetheringIntent
     data class SetThemeMode(val mode: ThemeMode) : TetheringIntent
     data object ToggleDynamicColor : TetheringIntent
+    data class SetAppLanguage(val language: AppLanguage) : TetheringIntent
 }
 
 /**
@@ -140,6 +142,7 @@ class TetheringViewModel(
             TetheringIntent.ToggleDynamicColor -> _uiState.update {
                 it.copy(isDynamicColorEnabled = !it.isDynamicColorEnabled)
             }
+            is TetheringIntent.SetAppLanguage -> _uiState.update { it.copy(appLanguage = intent.language) }
         }
     }
 

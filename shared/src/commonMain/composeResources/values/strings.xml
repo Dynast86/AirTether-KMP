@@ -110,4 +110,8 @@
     <string name="settings_guest_name">AirTether Guest</string>
     <string name="settings_guest_email">Not signed in</string>
     <string name="settings_local_badge">Local</string>
+    <string name="settings_language_title">Language</string>
+    <string name="settings_language_system">Auto</string>
+    <string name="settings_language_korean">한국어</string>
+    <string name="settings_language_english">English</string>
 </resources>

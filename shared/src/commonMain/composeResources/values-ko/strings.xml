@@ -110,4 +110,8 @@
     <string name="settings_guest_name">AirTether 게스트</string>
     <string name="settings_guest_email">Google 계정 미연결</string>
     <string name="settings_local_badge">로컬</string>
+    <string name="settings_language_title">언어</string>
+    <string name="settings_language_system">자동</string>
+    <string name="settings_language_korean">한국어</string>
+    <string name="settings_language_english">English</string>
 </resources>

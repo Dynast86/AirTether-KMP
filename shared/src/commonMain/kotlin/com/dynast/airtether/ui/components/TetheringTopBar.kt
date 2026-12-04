@@ -62,6 +62,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.dynast.airtether.model.AppLanguage
 import com.dynast.airtether.model.ServerStatus
 import com.dynast.airtether.model.ThemeMode
 import com.dynast.airtether.model.UserProfile
@@ -82,6 +83,7 @@ fun TetheringTopBar(
     ptpErrorMessage: String? = null,
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     isDynamicColorEnabled: Boolean = true,
+    appLanguage: AppLanguage = AppLanguage.SYSTEM,
     userProfile: UserProfile = UserProfile(),
     onSimulateIncomingPhoto: () -> Unit,
     onToggleServerStatus: () -> Unit,
@@ -91,6 +93,7 @@ fun TetheringTopBar(
     onConnectWifiPtp: (host: String, port: Int) -> Unit = { _, _ -> },
     onSetThemeMode: (ThemeMode) -> Unit = {},
     onToggleDynamicColor: () -> Unit = {},
+    onSetAppLanguage: (AppLanguage) -> Unit = {},
     onToggleLiveFollow: () -> Unit = {},
     onToggleExifOverlay: () -> Unit = {},
     onOpenVirtualCamera: (() -> Unit)? = null,
@@ -112,10 +115,12 @@ fun TetheringTopBar(
             userProfile = userProfile,
             themeMode = themeMode,
             isDynamicColorEnabled = isDynamicColorEnabled,
+            appLanguage = appLanguage,
             isLiveFollowEnabled = isLiveFollowEnabled,
             isExifOverlayVisible = isExifOverlayVisible,
             onSetThemeMode = onSetThemeMode,
             onToggleDynamicColor = onToggleDynamicColor,
+            onSetAppLanguage = onSetAppLanguage,
             onToggleLiveFollow = onToggleLiveFollow,
             onToggleExifOverlay = onToggleExifOverlay,
             onDismiss = { isSettingsOpen = false }

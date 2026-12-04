@@ -2,6 +2,7 @@ package com.dynast.airtether.ui.theme
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
+import com.dynast.airtether.model.AppLanguage
 
 /**
  * Whether the current runtime platform supports wallpaper/system-derived Material You Dynamic Color
@@ -20,3 +21,12 @@ expect fun platformDynamicColorScheme(darkTheme: Boolean): ColorScheme?
  */
 @Composable
 expect fun SyncPlatformSystemBars(darkTheme: Boolean)
+
+/**
+ * Applies the selected [AppLanguage] override for Compose Multiplatform Resources at runtime.
+ */
+@Composable
+expect fun ProvideAppLocale(
+    language: AppLanguage,
+    content: @Composable () -> Unit
+)

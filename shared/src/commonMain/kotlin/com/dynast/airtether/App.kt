@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dynast.airtether.ingest.AirTetherRuntime
 import com.dynast.airtether.ui.TetheringScreenContent
 import com.dynast.airtether.ui.theme.AirTetherTheme
+import com.dynast.airtether.ui.theme.ProvideAppLocale
 import com.dynast.airtether.viewmodel.TetheringViewModel
 
 @Composable
@@ -32,14 +33,16 @@ fun App(
     }
     val uiState by vm.uiState.collectAsStateWithLifecycle()
 
-    AirTetherTheme(
-        themeMode = uiState.themeMode,
-        dynamicColor = uiState.isDynamicColorEnabled,
-    ) {
-        TetheringScreenContent(
-            uiState = uiState,
-            onIntent = vm::onIntent,
-            onOpenVirtualCamera = onOpenVirtualCamera,
-        )
+    ProvideAppLocale(language = uiState.appLanguage) {
+        AirTetherTheme(
+            themeMode = uiState.themeMode,
+            dynamicColor = uiState.isDynamicColorEnabled,
+        ) {
+            TetheringScreenContent(
+                uiState = uiState,
+                onIntent = vm::onIntent,
+                onOpenVirtualCamera = onOpenVirtualCamera,
+            )
+        }
     }
 }
