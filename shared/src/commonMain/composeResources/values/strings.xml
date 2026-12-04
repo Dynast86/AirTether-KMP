@@ -91,4 +91,19 @@
     <string name="liveview_waiting">Waiting for GetLiveViewImage (0x9203) JPEG frames.</string>
     <string name="liveview_badge_res">LIVE VIEW • %1$d×%2$d</string>
     <string name="liveview_badge">LIVE VIEW</string>
+
+    <!-- Settings Dialog -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_close">Done</string>
+    <string name="settings_section_tethering">TETHERING &amp; VIEWER</string>
+    <string name="settings_live_follow_title">Live Follow</string>
+    <string name="settings_live_follow_subtitle">Auto-select incoming camera shots</string>
+    <string name="settings_exif_hud_title">EXIF Overlay HUD</string>
+    <string name="settings_exif_hud_subtitle">Show camera exposure bar in viewer</string>
+    <string name="settings_section_cloud">CLOUD BACKUP</string>
+    <string name="settings_google_photos_title">Google Photos Sync</string>
+    <string name="settings_google_photos_subtitle">Sign in with Google to auto-upload tethered photos to a dedicated album.</string>
+    <string name="settings_badge_coming_soon">COMING SOON</string>
+    <string name="settings_google_signin_button">Sign in with Google</string>
+    <string name="settings_google_signin_notice">Google OAuth client ID &amp; Photos Library API (appendonly) setup is required to enable cloud upload.</string>
 </resources>

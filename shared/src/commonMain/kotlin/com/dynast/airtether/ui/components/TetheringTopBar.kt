@@ -19,23 +19,11 @@ import airtether_kmp.shared.generated.resources.ftp_status_error
 import airtether_kmp.shared.generated.resources.ftp_status_running
 import airtether_kmp.shared.generated.resources.ftp_status_starting
 import airtether_kmp.shared.generated.resources.ftp_status_stopped
-import airtether_kmp.shared.generated.resources.menu_appearance_header
 import airtether_kmp.shared.generated.resources.ptp_status_off
 import airtether_kmp.shared.generated.resources.ptp_status_on
 import airtether_kmp.shared.generated.resources.session_label
+import airtether_kmp.shared.generated.resources.settings_title
 import airtether_kmp.shared.generated.resources.status_wifi_ptp_connected
-import airtether_kmp.shared.generated.resources.theme_auto_short
-import airtether_kmp.shared.generated.resources.theme_color_harmony_subtitle_android
-import airtether_kmp.shared.generated.resources.theme_color_harmony_subtitle_default
-import airtether_kmp.shared.generated.resources.theme_color_harmony_title
-import airtether_kmp.shared.generated.resources.theme_dark_short
-import airtether_kmp.shared.generated.resources.theme_dark_subtitle
-import airtether_kmp.shared.generated.resources.theme_dark_title
-import airtether_kmp.shared.generated.resources.theme_light_short
-import airtether_kmp.shared.generated.resources.theme_light_subtitle
-import airtether_kmp.shared.generated.resources.theme_light_title
-import airtether_kmp.shared.generated.resources.theme_system_subtitle
-import airtether_kmp.shared.generated.resources.theme_system_title
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -54,14 +42,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -72,6 +56,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -80,7 +66,6 @@ import com.dynast.airtether.model.ServerStatus
 import com.dynast.airtether.model.ThemeMode
 import com.dynast.airtether.ui.layout.LocalExpressiveSpacing
 import com.dynast.airtether.ui.theme.AirTetherThemeTokens
-import com.dynast.airtether.ui.theme.isPlatformDynamicColorSupported
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -90,6 +75,8 @@ fun TetheringTopBar(
     totalCount: Int,
     hasMockItems: Boolean,
     isPtpConnected: Boolean,
+    isLiveFollowEnabled: Boolean = true,
+    isExifOverlayVisible: Boolean = true,
     ptpEndpointLabel: String? = null,
     ptpErrorMessage: String? = null,
     themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -102,6 +89,8 @@ fun TetheringTopBar(
     onConnectWifiPtp: (host: String, port: Int) -> Unit = { _, _ -> },
     onSetThemeMode: (ThemeMode) -> Unit = {},
     onToggleDynamicColor: () -> Unit = {},
+    onToggleLiveFollow: () -> Unit = {},
+    onToggleExifOverlay: () -> Unit = {},
     onOpenVirtualCamera: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -114,7 +103,21 @@ fun TetheringTopBar(
     var isConnectingWifiPtp by remember { mutableStateOf(false) }
     var draftPtpHost by remember { mutableStateOf("192.168.0.") }
     var draftPtpPort by remember { mutableStateOf("15740") }
-    var isAppearanceMenuOpen by remember { mutableStateOf(false) }
+    var isSettingsOpen by remember { mutableStateOf(false) }
+
+    if (isSettingsOpen) {
+        AirTetherSettingsDialog(
+            themeMode = themeMode,
+            isDynamicColorEnabled = isDynamicColorEnabled,
+            isLiveFollowEnabled = isLiveFollowEnabled,
+            isExifOverlayVisible = isExifOverlayVisible,
+            onSetThemeMode = onSetThemeMode,
+            onToggleDynamicColor = onToggleDynamicColor,
+            onToggleLiveFollow = onToggleLiveFollow,
+            onToggleExifOverlay = onToggleExifOverlay,
+            onDismiss = { isSettingsOpen = false }
+        )
+    }
 
     if (isConnectingWifiPtp) {
         AlertDialog(
@@ -231,6 +234,8 @@ fun TetheringTopBar(
         )
     }
 
+    val settingsLabel = stringResource(Res.string.settings_title)
+
     Surface(
         color = colorScheme.surfaceContainer,
         shape = RoundedCornerShape(spacing.paneCornerRadius),
@@ -242,11 +247,11 @@ fun TetheringTopBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Fixed Left Brand: AirTether stays pinned while items from Session onward scroll
+            // Fixed Left Brand: AirTether stays pinned
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -275,13 +280,13 @@ fun TetheringTopBar(
                     .background(colorScheme.outlineVariant)
             )
 
-            // Horizontally Scrollable Controls starting from SESSION
+            // Horizontally Scrollable Pill Menu starting from SESSION
             Row(
                 modifier = Modifier
                     .weight(1f)
                     .horizontalScroll(rememberScrollState()),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(
                     modifier = Modifier
@@ -331,7 +336,7 @@ fun TetheringTopBar(
                     onClick = onTogglePtpSession
                 )
 
-                Spacer(modifier = Modifier.width(4.dp))
+                Spacer(modifier = Modifier.width(2.dp))
 
                 if (hasMockItems) {
                     ExpressivePillChip(
@@ -385,183 +390,33 @@ fun TetheringTopBar(
                         fontWeight = FontWeight.Bold
                     )
                 }
+            }
 
-                // Expressive Theme & Color Harmony Menu
-                Box {
-                    val themeLabel = when (themeMode) {
-                        ThemeMode.SYSTEM -> stringResource(Res.string.theme_auto_short)
-                        ThemeMode.LIGHT -> stringResource(Res.string.theme_light_short)
-                        ThemeMode.DARK -> stringResource(Res.string.theme_dark_short)
-                    }
-                    val themeIcon = when (themeMode) {
-                        ThemeMode.SYSTEM -> "◐"
-                        ThemeMode.LIGHT -> "☀"
-                        ThemeMode.DARK -> "☾"
-                    }
-                    Row(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(colorScheme.secondaryContainer)
-                            .clickable { isAppearanceMenuOpen = true }
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Text(
-                            text = themeIcon,
-                            fontSize = 12.sp,
-                            color = colorScheme.onSecondaryContainer
-                        )
-                        Text(
-                            text = themeLabel,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colorScheme.onSecondaryContainer
-                        )
-                    }
+            Box(
+                modifier = Modifier
+                    .height(20.dp)
+                    .width(1.dp)
+                    .background(colorScheme.outlineVariant)
+            )
 
-                    DropdownMenu(
-                        expanded = isAppearanceMenuOpen,
-                        onDismissRequest = { isAppearanceMenuOpen = false },
-                        shape = RoundedCornerShape(20.dp),
-                        containerColor = colorScheme.surfaceContainerHigh
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.menu_appearance_header),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.8.sp,
-                            color = colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                        )
-                        ThemeModeOptionItem(
-                            icon = "◐",
-                            title = stringResource(Res.string.theme_system_title),
-                            subtitle = stringResource(Res.string.theme_system_subtitle),
-                            selected = themeMode == ThemeMode.SYSTEM,
-                            onClick = {
-                                onSetThemeMode(ThemeMode.SYSTEM)
-                                isAppearanceMenuOpen = false
-                            }
-                        )
-                        ThemeModeOptionItem(
-                            icon = "☀",
-                            title = stringResource(Res.string.theme_light_title),
-                            subtitle = stringResource(Res.string.theme_light_subtitle),
-                            selected = themeMode == ThemeMode.LIGHT,
-                            onClick = {
-                                onSetThemeMode(ThemeMode.LIGHT)
-                                isAppearanceMenuOpen = false
-                            }
-                        )
-                        ThemeModeOptionItem(
-                            icon = "☾",
-                            title = stringResource(Res.string.theme_dark_title),
-                            subtitle = stringResource(Res.string.theme_dark_subtitle),
-                            selected = themeMode == ThemeMode.DARK,
-                            onClick = {
-                                onSetThemeMode(ThemeMode.DARK)
-                                isAppearanceMenuOpen = false
-                            }
-                        )
-
-                        HorizontalDivider(
-                            modifier = Modifier.padding(vertical = 6.dp),
-                            color = colorScheme.outlineVariant
-                        )
-
-                        DropdownMenuItem(
-                            text = {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = stringResource(Res.string.theme_color_harmony_title),
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = colorScheme.onSurface
-                                        )
-                                        Text(
-                                            text = if (isPlatformDynamicColorSupported) {
-                                                stringResource(Res.string.theme_color_harmony_subtitle_android)
-                                            } else {
-                                                stringResource(Res.string.theme_color_harmony_subtitle_default)
-                                            },
-                                            fontSize = 11.sp,
-                                            color = colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    Switch(
-                                        checked = isDynamicColorEnabled,
-                                        onCheckedChange = { onToggleDynamicColor() }
-                                    )
-                                }
-                            },
-                            onClick = onToggleDynamicColor
-                        )
-                    }
-                }
+            // Fixed Right Settings (Config) Button
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(colorScheme.secondaryContainer)
+                    .semantics { contentDescription = settingsLabel }
+                    .clickable { isSettingsOpen = true },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "⚙",
+                    fontSize = 16.sp,
+                    color = colorScheme.onSecondaryContainer
+                )
             }
         }
     }
-}
-
-@Composable
-private fun ThemeModeOptionItem(
-    icon: String,
-    title: String,
-    subtitle: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    DropdownMenuItem(
-        modifier = Modifier
-            .padding(horizontal = 8.dp, vertical = 2.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (selected) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh),
-        text = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = icon,
-                    fontSize = 14.sp,
-                    color = if (selected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant
-                )
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = title,
-                        fontSize = 13.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (selected) colorScheme.onPrimaryContainer else colorScheme.onSurface
-                    )
-                    Text(
-                        text = subtitle,
-                        fontSize = 11.sp,
-                        color = if (selected) {
-                            colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                        } else {
-                            colorScheme.onSurfaceVariant
-                        }
-                    )
-                }
-                if (selected) {
-                    Text(
-                        text = "✓",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colorScheme.onPrimaryContainer
-                    )
-                }
-            }
-        },
-        onClick = onClick
-    )
 }
 
 @Composable

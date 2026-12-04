@@ -115,13 +115,15 @@ fun TetheringScreenContent(
             Column(
                 modifier = Modifier.fillMaxSize()
             ) {
-                // Streamlined Expressive Top Bar
+                // Streamlined Expressive Top Bar: AirTether | (scrollable pills) | (Config)
                 TetheringTopBar(
                     sessionName = uiState.sessionName,
                     serverStatus = uiState.serverStatus,
                     totalCount = uiState.items.size,
                     hasMockItems = uiState.hasMockItems,
                     isPtpConnected = uiState.isPtpConnected,
+                    isLiveFollowEnabled = uiState.isLiveFollowEnabled,
+                    isExifOverlayVisible = uiState.isExifOverlayVisible,
                     ptpEndpointLabel = uiState.ptpEndpointLabel,
                     ptpErrorMessage = uiState.ptpErrorMessage,
                     themeMode = uiState.themeMode,
@@ -134,6 +136,8 @@ fun TetheringScreenContent(
                     onConnectWifiPtp = { host, port -> onIntent(TetheringIntent.ConnectWifiPtp(host, port)) },
                     onSetThemeMode = { mode -> onIntent(TetheringIntent.SetThemeMode(mode)) },
                     onToggleDynamicColor = { onIntent(TetheringIntent.ToggleDynamicColor) },
+                    onToggleLiveFollow = { onIntent(TetheringIntent.ToggleLiveFollow) },
+                    onToggleExifOverlay = { onIntent(TetheringIntent.ToggleExifOverlay) },
                     onOpenVirtualCamera = onOpenVirtualCamera,
                     modifier = Modifier.padding(
                         start = spacing.windowMargin,

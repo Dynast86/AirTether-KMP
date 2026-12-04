@@ -91,4 +91,19 @@
     <string name="liveview_waiting">GetLiveViewImage (0x9203) JPEG 프레임 대기 중.</string>
     <string name="liveview_badge_res">라이브뷰 • %1$d×%2$d</string>
     <string name="liveview_badge">라이브뷰</string>
+
+    <!-- Settings Dialog -->
+    <string name="settings_title">설정</string>
+    <string name="settings_close">완료</string>
+    <string name="settings_section_tethering">테더링 및 뷰어</string>
+    <string name="settings_live_follow_title">실시간 자동 추적</string>
+    <string name="settings_live_follow_subtitle">새로 수신되는 카메라 사진을 자동으로 표시</string>
+    <string name="settings_exif_hud_title">EXIF 정보 오버레이</string>
+    <string name="settings_exif_hud_subtitle">뷰어 하단에 카메라 노출 정보 표시</string>
+    <string name="settings_section_cloud">클라우드 백업</string>
+    <string name="settings_google_photos_title">Google 포토 동기화</string>
+    <string name="settings_google_photos_subtitle">Google 계정으로 로그인하여 테더링된 사진을 전용 앨범에 자동 업로드합니다.</string>
+    <string name="settings_badge_coming_soon">준비 중</string>
+    <string name="settings_google_signin_button">Google 계정으로 로그인</string>
+    <string name="settings_google_signin_notice">클라우드 업로드를 활성화하려면 Google OAuth 클라이언트 ID 및 Photos Library API(appendonly) 설정이 필요합니다.</string>
 </resources>
