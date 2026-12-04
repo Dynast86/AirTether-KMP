@@ -2,6 +2,7 @@ package com.dynast.airtether.ui
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -19,10 +20,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -33,8 +37,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dynast.airtether.model.TetheringUiState
@@ -44,8 +51,14 @@ import com.dynast.airtether.ui.components.TetheringTopBar
 import com.dynast.airtether.ui.layout.LocalExpressiveSpacing
 import com.dynast.airtether.ui.layout.MaterialBreakpoint
 import com.dynast.airtether.ui.layout.expressiveSpacingFor
+import com.dynast.airtether.ui.theme.AirTetherThemeTokens
 import com.dynast.airtether.viewmodel.TetheringIntent
 import com.dynast.airtether.viewmodel.TetheringViewModel
+
+private enum class CompactPane {
+    VIEWER,
+    FILMSTRIP
+}
 
 @Composable
 fun TetheringScreen(
@@ -90,33 +103,29 @@ fun TetheringScreenContent(
         }
         var isDraggingDivider by remember { mutableStateOf(false) }
 
+        // Compact (< 600dp) active full-screen pane controlled by the floating capsule dock
+        var compactPane by remember { mutableStateOf(CompactPane.VIEWER) }
+
         CompositionLocalProvider(LocalExpressiveSpacing provides spacing) {
             Column(
                 modifier = Modifier.fillMaxSize()
             ) {
-                // Expressive Top App Bar with 8dp-scale outer padding
+                // Streamlined Expressive Top Bar
                 TetheringTopBar(
                     sessionName = uiState.sessionName,
                     serverStatus = uiState.serverStatus,
-                    isLiveFollowEnabled = uiState.isLiveFollowEnabled,
-                    isExifOverlayVisible = uiState.isExifOverlayVisible,
                     totalCount = uiState.items.size,
                     hasMockItems = uiState.hasMockItems,
                     isPtpConnected = uiState.isPtpConnected,
-                    isLiveViewActive = uiState.isLiveViewActive,
                     ptpEndpointLabel = uiState.ptpEndpointLabel,
                     ptpErrorMessage = uiState.ptpErrorMessage,
                     themeMode = uiState.themeMode,
                     isDynamicColorEnabled = uiState.isDynamicColorEnabled,
-                    onToggleLiveFollow = { onIntent(TetheringIntent.ToggleLiveFollow) },
-                    onToggleExifOverlay = { onIntent(TetheringIntent.ToggleExifOverlay) },
                     onSimulateIncomingPhoto = { onIntent(TetheringIntent.SimulateIncomingPhoto) },
                     onToggleServerStatus = { onIntent(TetheringIntent.ToggleServerStatus) },
                     onUpdateSessionName = { name -> onIntent(TetheringIntent.UpdateSessionName(name)) },
                     onClearMockItems = { onIntent(TetheringIntent.ClearMockItems) },
                     onTogglePtpSession = { onIntent(TetheringIntent.TogglePtpSession) },
-                    onToggleLiveView = { onIntent(TetheringIntent.ToggleLiveView) },
-                    onTriggerShutter = { onIntent(TetheringIntent.TriggerPtpShutter) },
                     onConnectWifiPtp = { host, port -> onIntent(TetheringIntent.ConnectWifiPtp(host, port)) },
                     onSetThemeMode = { mode -> onIntent(TetheringIntent.SetThemeMode(mode)) },
                     onToggleDynamicColor = { onIntent(TetheringIntent.ToggleDynamicColor) },
@@ -130,7 +139,7 @@ fun TetheringScreenContent(
                 )
 
                 if (breakpoint.isTwoPane) {
-                    // Material 3 Expressive 2-Pane Adaptive Split Layout
+                    // Material 3 Expressive 2-Pane Adaptive Split Layout (Medium / Expanded / Large / XL)
                     val availableWidthPx = with(density) {
                         (containerWidth - spacing.windowMargin * 2 - spacing.paneGap).toPx().coerceAtLeast(1f)
                     }
@@ -181,9 +190,7 @@ fun TetheringScreenContent(
                                 },
                                 onDraggingChanged = { dragging -> isDraggingDivider = dragging },
                                 onResetSnap = {
-                                    filmstripFraction = if (filmstripFraction > 0.34f) {
-                                        spacing.defaultFilmstripFraction
-                                    } else if (filmstripFraction < 0.25f) {
+                                    filmstripFraction = if (filmstripFraction > 0.34f || filmstripFraction < 0.25f) {
                                         spacing.defaultFilmstripFraction
                                     } else {
                                         0.36f
@@ -198,6 +205,7 @@ fun TetheringScreenContent(
                             selectedItem = uiState.selectedItem,
                             isExifOverlayVisible = uiState.isExifOverlayVisible,
                             isLiveFollowEnabled = uiState.isLiveFollowEnabled,
+                            isPtpConnected = uiState.isPtpConnected,
                             isLiveViewActive = uiState.isLiveViewActive,
                             liveViewFrame = uiState.liveViewFrame,
                             onUserGesture = {
@@ -209,6 +217,10 @@ fun TetheringScreenContent(
                             onRetryTransfer = { itemId ->
                                 onIntent(TetheringIntent.RetryTransfer(itemId = itemId))
                             },
+                            onToggleLiveFollow = { onIntent(TetheringIntent.ToggleLiveFollow) },
+                            onToggleExifOverlay = { onIntent(TetheringIntent.ToggleExifOverlay) },
+                            onToggleLiveView = { onIntent(TetheringIntent.ToggleLiveView) },
+                            onTriggerShutter = { onIntent(TetheringIntent.TriggerPtpShutter) },
                             modifier = Modifier
                                 .weight(1f - filmstripFraction)
                                 .fillMaxHeight()
@@ -216,8 +228,8 @@ fun TetheringScreenContent(
                         )
                     }
                 } else {
-                    // Compact (< 600dp) stacked layout: Main Viewer on top, Filmstrip below
-                    Column(
+                    // Compact (< 600dp): Full-Screen Pane + Floating Capsule Navigation Dock
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
@@ -225,57 +237,187 @@ fun TetheringScreenContent(
                                 start = spacing.windowMargin,
                                 end = spacing.windowMargin,
                                 bottom = spacing.windowMargin
-                            ),
-                        verticalArrangement = Arrangement.spacedBy(spacing.paneGap)
+                            )
                     ) {
-                        MainViewerPanel(
-                            selectedItem = uiState.selectedItem,
-                            isExifOverlayVisible = uiState.isExifOverlayVisible,
-                            isLiveFollowEnabled = uiState.isLiveFollowEnabled,
-                            isLiveViewActive = uiState.isLiveViewActive,
-                            liveViewFrame = uiState.liveViewFrame,
-                            onUserGesture = {
-                                onIntent(TetheringIntent.PauseLiveFollowOnGesture)
-                            },
-                            onUpdateRating = { itemId, rating ->
-                                onIntent(TetheringIntent.UpdateRating(itemId = itemId, rating = rating))
-                            },
-                            onRetryTransfer = { itemId ->
-                                onIntent(TetheringIntent.RetryTransfer(itemId = itemId))
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(0.56f)
-                                .clip(paneShape)
-                        )
+                        when (compactPane) {
+                            CompactPane.VIEWER -> {
+                                MainViewerPanel(
+                                    selectedItem = uiState.selectedItem,
+                                    isExifOverlayVisible = uiState.isExifOverlayVisible,
+                                    isLiveFollowEnabled = uiState.isLiveFollowEnabled,
+                                    isPtpConnected = uiState.isPtpConnected,
+                                    isLiveViewActive = uiState.isLiveViewActive,
+                                    liveViewFrame = uiState.liveViewFrame,
+                                    onUserGesture = {
+                                        onIntent(TetheringIntent.PauseLiveFollowOnGesture)
+                                    },
+                                    onUpdateRating = { itemId, rating ->
+                                        onIntent(TetheringIntent.UpdateRating(itemId = itemId, rating = rating))
+                                    },
+                                    onRetryTransfer = { itemId ->
+                                        onIntent(TetheringIntent.RetryTransfer(itemId = itemId))
+                                    },
+                                    onToggleLiveFollow = { onIntent(TetheringIntent.ToggleLiveFollow) },
+                                    onToggleExifOverlay = { onIntent(TetheringIntent.ToggleExifOverlay) },
+                                    onToggleLiveView = { onIntent(TetheringIntent.ToggleLiveView) },
+                                    onTriggerShutter = { onIntent(TetheringIntent.TriggerPtpShutter) },
+                                    bottomOverlayInset = 68.dp,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(paneShape)
+                                )
+                            }
 
-                        FilmstripPanel(
-                            items = uiState.visibleItems,
-                            selectedItemId = uiState.selectedItem?.id,
-                            completedCount = uiState.completedCount,
-                            transferringCount = uiState.transferringCount,
-                            minRatingFilter = uiState.minRatingFilter,
-                            onSetRatingFilter = { minRating ->
-                                onIntent(TetheringIntent.SetRatingFilter(minRating))
+                            CompactPane.FILMSTRIP -> {
+                                FilmstripPanel(
+                                    items = uiState.visibleItems,
+                                    selectedItemId = uiState.selectedItem?.id,
+                                    completedCount = uiState.completedCount,
+                                    transferringCount = uiState.transferringCount,
+                                    minRatingFilter = uiState.minRatingFilter,
+                                    onSetRatingFilter = { minRating ->
+                                        onIntent(TetheringIntent.SetRatingFilter(minRating))
+                                    },
+                                    onSelectItem = { itemId ->
+                                        onIntent(TetheringIntent.SelectItem(itemId = itemId, isUserGesture = true))
+                                        compactPane = CompactPane.VIEWER
+                                    },
+                                    onUpdateRating = { itemId, rating ->
+                                        onIntent(TetheringIntent.UpdateRating(itemId = itemId, rating = rating))
+                                    },
+                                    onRetryTransfer = { itemId ->
+                                        onIntent(TetheringIntent.RetryTransfer(itemId = itemId))
+                                    },
+                                    bottomContentPadding = 76.dp,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(paneShape)
+                                )
+                            }
+                        }
+
+                        // Floating Capsule Navigation Dock (Instagram / M3 Expressive floating bar style)
+                        CompactFloatingNavBar(
+                            activePane = compactPane,
+                            isLiveViewActive = uiState.isLiveViewActive,
+                            itemCount = uiState.visibleItems.size,
+                            onSelectViewer = {
+                                if (uiState.isLiveViewActive) {
+                                    onIntent(TetheringIntent.ToggleLiveView)
+                                }
+                                compactPane = CompactPane.VIEWER
                             },
-                            onSelectItem = { itemId ->
-                                onIntent(TetheringIntent.SelectItem(itemId = itemId, isUserGesture = true))
+                            onSelectFilmstrip = {
+                                compactPane = CompactPane.FILMSTRIP
                             },
-                            onUpdateRating = { itemId, rating ->
-                                onIntent(TetheringIntent.UpdateRating(itemId = itemId, rating = rating))
-                            },
-                            onRetryTransfer = { itemId ->
-                                onIntent(TetheringIntent.RetryTransfer(itemId = itemId))
+                            onToggleLiveView = {
+                                compactPane = CompactPane.VIEWER
+                                onIntent(TetheringIntent.ToggleLiveView)
                             },
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(0.44f)
-                                .clip(paneShape)
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 12.dp)
                         )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CompactFloatingNavBar(
+    activePane: CompactPane,
+    isLiveViewActive: Boolean,
+    itemCount: Int,
+    onSelectViewer: () -> Unit,
+    onSelectFilmstrip: () -> Unit,
+    onToggleLiveView: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val semantic = AirTetherThemeTokens.semanticColors
+
+    Surface(
+        modifier = modifier,
+        shape = CircleShape,
+        color = colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.65f)),
+        tonalElevation = 6.dp,
+        shadowElevation = 8.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            val isViewerSelected = activePane == CompactPane.VIEWER && !isLiveViewActive
+            val isFilmstripSelected = activePane == CompactPane.FILMSTRIP
+
+            CompactNavPill(
+                label = "Viewer",
+                selected = isViewerSelected,
+                activeContainer = colorScheme.primaryContainer,
+                activeContent = colorScheme.onPrimaryContainer,
+                onClick = onSelectViewer
+            )
+
+            CompactNavPill(
+                label = "Filmstrip ($itemCount)",
+                selected = isFilmstripSelected,
+                activeContainer = colorScheme.primaryContainer,
+                activeContent = colorScheme.onPrimaryContainer,
+                onClick = onSelectFilmstrip
+            )
+
+            CompactNavPill(
+                label = "LiveView",
+                selected = isLiveViewActive,
+                activeContainer = semantic.dangerContainer,
+                activeContent = semantic.onDangerContainer,
+                dotColor = if (isLiveViewActive) semantic.danger else null,
+                onClick = onToggleLiveView
+            )
+        }
+    }
+}
+
+@Composable
+private fun CompactNavPill(
+    label: String,
+    selected: Boolean,
+    activeContainer: Color,
+    activeContent: Color,
+    dotColor: Color? = null,
+    onClick: () -> Unit
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val bgColor by animateColorAsState(if (selected) activeContainer else Color.Transparent)
+    val textColor by animateColorAsState(if (selected) activeContent else colorScheme.onSurfaceVariant)
+
+    Row(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(bgColor)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        if (dotColor != null) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(dotColor)
+            )
+        }
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = textColor
+        )
     }
 }
 

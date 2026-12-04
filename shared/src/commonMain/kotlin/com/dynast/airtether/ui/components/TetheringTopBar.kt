@@ -1,7 +1,6 @@
 package com.dynast.airtether.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -51,25 +50,18 @@ import com.dynast.airtether.ui.theme.isPlatformDynamicColorSupported
 fun TetheringTopBar(
     sessionName: String,
     serverStatus: ServerStatus,
-    isLiveFollowEnabled: Boolean,
-    isExifOverlayVisible: Boolean,
     totalCount: Int,
     hasMockItems: Boolean,
     isPtpConnected: Boolean,
-    isLiveViewActive: Boolean,
     ptpEndpointLabel: String? = null,
     ptpErrorMessage: String? = null,
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     isDynamicColorEnabled: Boolean = true,
-    onToggleLiveFollow: () -> Unit,
-    onToggleExifOverlay: () -> Unit,
     onSimulateIncomingPhoto: () -> Unit,
     onToggleServerStatus: () -> Unit,
     onUpdateSessionName: (String) -> Unit,
     onClearMockItems: () -> Unit,
     onTogglePtpSession: () -> Unit,
-    onToggleLiveView: () -> Unit,
-    onTriggerShutter: () -> Unit,
     onConnectWifiPtp: (host: String, port: Int) -> Unit = { _, _ -> },
     onSetThemeMode: (ThemeMode) -> Unit = {},
     onToggleDynamicColor: () -> Unit = {},
@@ -295,7 +287,8 @@ fun TetheringTopBar(
 
             Spacer(modifier = Modifier.weight(1f, fill = false))
 
-            // Right: Clear Sample, Phone Cam, Wi-Fi PTP, LiveView, Shutter, Simulate Shot, Live Follow, EXIF, Theme Menu
+            // Right: Connection & Utility Actions + Appearance Menu
+            // (Capture/Viewing controls live in the Viewer's bottom Floating Action Toolbar)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -333,20 +326,6 @@ fun TetheringTopBar(
                     onClick = { isConnectingWifiPtp = true }
                 )
 
-                LiveViewToggleChip(
-                    isActive = isLiveViewActive,
-                    onClick = onToggleLiveView
-                )
-
-                if (isPtpConnected) {
-                    ExpressivePillChip(
-                        label = "SHUTTER",
-                        containerColor = semantic.warningContainer,
-                        contentColor = semantic.onWarningContainer,
-                        onClick = onTriggerShutter
-                    )
-                }
-
                 FilledTonalButton(
                     onClick = onSimulateIncomingPhoto,
                     shape = CircleShape,
@@ -362,16 +341,6 @@ fun TetheringTopBar(
                         fontWeight = FontWeight.Bold
                     )
                 }
-
-                LiveFollowToggleChip(
-                    isLiveFollowEnabled = isLiveFollowEnabled,
-                    onClick = onToggleLiveFollow
-                )
-
-                ExifToggleChip(
-                    isVisible = isExifOverlayVisible,
-                    onClick = onToggleExifOverlay
-                )
 
                 // Expressive Theme & Color Harmony Menu
                 Box {
@@ -613,41 +582,6 @@ private fun PtpStatusChip(
 }
 
 @Composable
-private fun LiveViewToggleChip(
-    isActive: Boolean,
-    onClick: () -> Unit
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val semantic = AirTetherThemeTokens.semanticColors
-    val containerColor = if (isActive) semantic.dangerContainer else colorScheme.surfaceContainerHigh
-    val contentColor = if (isActive) semantic.onDangerContainer else colorScheme.onSurfaceVariant
-    val dotColor = if (isActive) semantic.danger else colorScheme.onSurfaceVariant
-
-    Row(
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(containerColor)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(7.dp)
-                .clip(CircleShape)
-                .background(dotColor)
-        )
-        Text(
-            text = if (isActive) "LIVE VIEW: ON" else "LIVE VIEW",
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            color = contentColor
-        )
-    }
-}
-
-@Composable
 private fun FtpServerStatusBadge(
     serverStatus: ServerStatus,
     onClick: () -> Unit
@@ -701,67 +635,6 @@ private fun FtpServerStatusBadge(
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
             fontFamily = FontFamily.Monospace,
-            color = textColor
-        )
-    }
-}
-
-@Composable
-private fun LiveFollowToggleChip(
-    isLiveFollowEnabled: Boolean,
-    onClick: () -> Unit
-) {
-    val semantic = AirTetherThemeTokens.semanticColors
-    val containerColor = if (isLiveFollowEnabled) semantic.successContainer else semantic.warningContainer
-    val contentColor = if (isLiveFollowEnabled) semantic.onSuccessContainer else semantic.onWarningContainer
-    val dotColor = if (isLiveFollowEnabled) semantic.success else semantic.warning
-    val label = if (isLiveFollowEnabled) "FOLLOW: ON" else "FOLLOW: PAUSED"
-
-    Row(
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(containerColor)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(7.dp)
-                .clip(CircleShape)
-                .background(dotColor)
-        )
-        Text(
-            text = label,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            color = contentColor
-        )
-    }
-}
-
-@Composable
-private fun ExifToggleChip(
-    isVisible: Boolean,
-    onClick: () -> Unit
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val containerColor = if (isVisible) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh
-    val textColor = if (isVisible) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant
-
-    Box(
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(containerColor)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = if (isVisible) "EXIF: ON" else "EXIF: OFF",
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
             color = textColor
         )
     }

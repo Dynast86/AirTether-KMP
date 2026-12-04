@@ -5,6 +5,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -55,6 +56,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dynast.airtether.domain.port.LiveViewFramePacket
@@ -72,11 +74,17 @@ fun MainViewerPanel(
     selectedItem: TetherMediaItem?,
     isExifOverlayVisible: Boolean,
     isLiveFollowEnabled: Boolean,
+    isPtpConnected: Boolean,
     isLiveViewActive: Boolean,
     liveViewFrame: LiveViewFramePacket?,
     onUserGesture: () -> Unit,
     onUpdateRating: (String, Int) -> Unit,
     onRetryTransfer: (String) -> Unit,
+    onToggleLiveFollow: () -> Unit,
+    onToggleExifOverlay: () -> Unit,
+    onToggleLiveView: () -> Unit,
+    onTriggerShutter: () -> Unit,
+    bottomOverlayInset: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     val semantic = AirTetherThemeTokens.semanticColors
@@ -150,7 +158,7 @@ fun MainViewerPanel(
                 )
             }
 
-            // Top Viewer Overlay Bar: Pipeline Info + Zoom Indicator + Field Culling Rating
+            // Top Viewer Overlay Bar: Zoom Indicator + Gesture Hint + Quick Field Culling Rating
             ViewerTopHudBar(
                 item = selectedItem,
                 scale = scale,
@@ -165,23 +173,180 @@ fun MainViewerPanel(
                     .fillMaxWidth()
                     .padding(spacing.paneInnerPadding)
             )
+        }
 
-            // Bottom Floating EXIF Info Bar
-            AnimatedVisibility(
-                visible = isExifOverlayVisible,
-                enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
-                exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 }),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(
-                        bottom = spacing.paneInnerPadding,
-                        start = spacing.paneInnerPadding,
-                        end = spacing.paneInnerPadding
-                    )
-            ) {
-                FloatingExifBar(item = selectedItem)
+        // Bottom Floating Stack: EXIF Pill + Material 3 Expressive Floating Action Toolbar
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(
+                    start = spacing.paneInnerPadding,
+                    end = spacing.paneInnerPadding,
+                    bottom = spacing.paneInnerPadding + bottomOverlayInset
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (!isLiveViewActive && selectedItem != null) {
+                AnimatedVisibility(
+                    visible = isExifOverlayVisible,
+                    enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
+                    exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 })
+                ) {
+                    FloatingExifBar(item = selectedItem)
+                }
+            }
+
+            ViewerFloatingToolbar(
+                isLiveViewActive = isLiveViewActive,
+                isPtpConnected = isPtpConnected,
+                isLiveFollowEnabled = isLiveFollowEnabled,
+                isExifOverlayVisible = isExifOverlayVisible,
+                isZoomed = scale > 1.05f,
+                canZoom = !isLiveViewActive && selectedItem != null,
+                onToggleLiveView = onToggleLiveView,
+                onTriggerShutter = onTriggerShutter,
+                onToggleLiveFollow = onToggleLiveFollow,
+                onToggleExifOverlay = onToggleExifOverlay,
+                onToggleZoom = {
+                    onUserGesture()
+                    if (scale > 1.05f) {
+                        scale = 1f
+                        offset = Offset.Zero
+                    } else {
+                        scale = 2.5f
+                    }
+                }
+            )
+        }
+    }
+}
+
+/**
+ * Material 3 Expressive semi-translucent Floating Action Toolbar anchored near the bottom thumb zone.
+ */
+@Composable
+private fun ViewerFloatingToolbar(
+    isLiveViewActive: Boolean,
+    isPtpConnected: Boolean,
+    isLiveFollowEnabled: Boolean,
+    isExifOverlayVisible: Boolean,
+    isZoomed: Boolean,
+    canZoom: Boolean,
+    onToggleLiveView: () -> Unit,
+    onTriggerShutter: () -> Unit,
+    onToggleLiveFollow: () -> Unit,
+    onToggleExifOverlay: () -> Unit,
+    onToggleZoom: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val semantic = AirTetherThemeTokens.semanticColors
+
+    Surface(
+        modifier = modifier,
+        shape = CircleShape,
+        color = colorScheme.surfaceContainerHigh.copy(alpha = 0.90f),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.6f)),
+        tonalElevation = 4.dp,
+        shadowElevation = 6.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            // LiveView Toggle
+            FloatingToolbarPill(
+                label = if (isLiveViewActive) "LIVE VIEW" else "LIVE",
+                dotColor = if (isLiveViewActive) semantic.danger else colorScheme.onSurfaceVariant,
+                containerColor = if (isLiveViewActive) semantic.dangerContainer else Color.Transparent,
+                contentColor = if (isLiveViewActive) semantic.onDangerContainer else colorScheme.onSurface,
+                onClick = onToggleLiveView
+            )
+
+            // PTP Shutter Trigger (visible when PTP connected or LiveView active)
+            if (isPtpConnected || isLiveViewActive) {
+                FloatingToolbarPill(
+                    label = "SHUTTER",
+                    dotColor = semantic.warning,
+                    containerColor = semantic.warningContainer,
+                    contentColor = semantic.onWarningContainer,
+                    onClick = onTriggerShutter
+                )
+            }
+
+            // Live Follow Toggle
+            FloatingToolbarPill(
+                label = if (isLiveFollowEnabled) "FOLLOW" else "PAUSED",
+                dotColor = if (isLiveFollowEnabled) semantic.success else semantic.warning,
+                containerColor = if (isLiveFollowEnabled) semantic.successContainer else semantic.warningContainer,
+                contentColor = if (isLiveFollowEnabled) semantic.onSuccessContainer else semantic.onWarningContainer,
+                onClick = onToggleLiveFollow
+            )
+
+            // EXIF HUD Toggle
+            FloatingToolbarPill(
+                label = "EXIF",
+                dotColor = null,
+                containerColor = if (isExifOverlayVisible) colorScheme.primaryContainer else Color.Transparent,
+                contentColor = if (isExifOverlayVisible) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                onClick = onToggleExifOverlay
+            )
+
+            if (canZoom) {
+                Box(
+                    modifier = Modifier
+                        .height(18.dp)
+                        .width(1.dp)
+                        .background(colorScheme.outlineVariant)
+                )
+
+                FloatingToolbarPill(
+                    label = if (isZoomed) "FIT" else "1:1",
+                    dotColor = null,
+                    containerColor = if (isZoomed) colorScheme.primaryContainer else Color.Transparent,
+                    contentColor = if (isZoomed) colorScheme.onPrimaryContainer else colorScheme.onSurface,
+                    onClick = onToggleZoom
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun FloatingToolbarPill(
+    label: String,
+    dotColor: Color?,
+    containerColor: Color,
+    contentColor: Color,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(containerColor)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        if (dotColor != null) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(dotColor)
+            )
+        }
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = contentColor
+        )
     }
 }
 
@@ -202,7 +367,7 @@ private fun EmbeddedPreviewFrame(
 
     Box(
         modifier = Modifier
-            .padding(horizontal = 32.dp, vertical = 64.dp)
+            .padding(horizontal = 24.dp, vertical = 68.dp)
             .aspectRatio(3f / 2f)
             .graphicsLayer {
                 scaleX = scale
@@ -414,6 +579,9 @@ private fun ViewerTopHudBar(
     ) {
         // Left: Zoom Scale Pill + Gesture Hint
         Row(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -427,7 +595,7 @@ private fun ViewerTopHudBar(
                         if (scale > 1.05f) {
                             colorScheme.primaryContainer
                         } else {
-                            colorScheme.surfaceContainerHigh.copy(alpha = 0.92f)
+                            colorScheme.surfaceContainerHigh.copy(alpha = 0.90f)
                         }
                     )
                     .clickable(onClick = onResetZoom)
@@ -460,9 +628,9 @@ private fun ViewerTopHudBar(
             ) {
                 Text(
                     text = if (isLiveFollowEnabled) {
-                        "Double-tap for 1:1 zoom (auto-pauses Live Follow)"
+                        "Double-tap for 1:1 zoom"
                     } else {
-                        "Live Follow Paused • Inspecting ${item.fileName}"
+                        "Paused • ${item.fileName}"
                     },
                     fontSize = 11.sp,
                     color = colorScheme.onSurfaceVariant
@@ -473,8 +641,9 @@ private fun ViewerTopHudBar(
         // Right: Quick Field Culling Star Rating Pill
         Row(
             modifier = Modifier
+                .padding(start = 8.dp)
                 .clip(CircleShape)
-                .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.92f))
+                .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.90f))
                 .padding(horizontal = 12.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -514,16 +683,17 @@ private fun FloatingExifBar(
     Surface(
         modifier = modifier,
         shape = CircleShape,
-        color = colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
-        tonalElevation = 3.dp,
+        color = colorScheme.surfaceContainerHigh.copy(alpha = 0.88f),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.55f)),
+        tonalElevation = 2.dp,
         shadowElevation = 2.dp
     ) {
         Row(
             modifier = Modifier
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 10.dp),
+                .padding(horizontal = 18.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             ExifMetricColumn(
                 label = "CAMERA",
@@ -601,7 +771,7 @@ private fun ExifMetricColumn(
 private fun ExifVerticalDivider() {
     Box(
         modifier = Modifier
-            .height(26.dp)
+            .height(24.dp)
             .width(1.dp)
             .background(MaterialTheme.colorScheme.outlineVariant)
     )
@@ -694,7 +864,7 @@ private fun LiveViewViewport(
                 .align(Alignment.TopStart)
                 .padding(16.dp)
                 .clip(CircleShape)
-                .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.9f))
+                .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.90f))
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)

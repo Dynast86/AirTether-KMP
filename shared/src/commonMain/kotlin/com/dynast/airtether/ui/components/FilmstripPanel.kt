@@ -39,6 +39,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dynast.airtether.model.TetherMediaItem
@@ -59,6 +60,7 @@ fun FilmstripPanel(
     onSelectItem: (String) -> Unit,
     onUpdateRating: (String, Int) -> Unit,
     onRetryTransfer: (String) -> Unit,
+    bottomContentPadding: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -179,7 +181,7 @@ fun FilmstripPanel(
                     contentPadding = PaddingValues(
                         start = spacing.paneInnerPadding,
                         end = spacing.paneInnerPadding,
-                        bottom = spacing.paneInnerPadding
+                        bottom = spacing.paneInnerPadding + bottomContentPadding
                     ),
                     verticalArrangement = Arrangement.spacedBy(spacing.listItemGap)
                 ) {
