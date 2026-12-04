@@ -1,7 +1,12 @@
 package com.dynast.airtether.ui
 
+import airtether_kmp.shared.generated.resources.Res
+import airtether_kmp.shared.generated.resources.nav_filmstrip_count
+import airtether_kmp.shared.generated.resources.nav_live_view
+import airtether_kmp.shared.generated.resources.nav_viewer
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -355,7 +360,7 @@ private fun CompactFloatingNavBar(
             val isFilmstripSelected = activePane == CompactPane.FILMSTRIP
 
             CompactNavPill(
-                label = "Viewer",
+                label = stringResource(Res.string.nav_viewer),
                 selected = isViewerSelected,
                 activeContainer = colorScheme.primaryContainer,
                 activeContent = colorScheme.onPrimaryContainer,
@@ -363,7 +368,7 @@ private fun CompactFloatingNavBar(
             )
 
             CompactNavPill(
-                label = "Filmstrip ($itemCount)",
+                label = stringResource(Res.string.nav_filmstrip_count, itemCount),
                 selected = isFilmstripSelected,
                 activeContainer = colorScheme.primaryContainer,
                 activeContent = colorScheme.onPrimaryContainer,
@@ -371,7 +376,7 @@ private fun CompactFloatingNavBar(
             )
 
             CompactNavPill(
-                label = "LiveView",
+                label = stringResource(Res.string.nav_live_view),
                 selected = isLiveViewActive,
                 activeContainer = semantic.dangerContainer,
                 activeContent = semantic.onDangerContainer,

@@ -1,5 +1,17 @@
 package com.dynast.airtether.ui.components
 
+import airtether_kmp.shared.generated.resources.Res
+import airtether_kmp.shared.generated.resources.action_retry
+import airtether_kmp.shared.generated.resources.action_show_all
+import airtether_kmp.shared.generated.resources.badge_new
+import airtether_kmp.shared.generated.resources.filmstrip_empty_filtered
+import airtether_kmp.shared.generated.resources.filmstrip_empty_queue
+import airtether_kmp.shared.generated.resources.filmstrip_header
+import airtether_kmp.shared.generated.resources.filmstrip_ingesting_count
+import airtether_kmp.shared.generated.resources.filmstrip_ready_count
+import airtether_kmp.shared.generated.resources.filter_all
+import airtether_kmp.shared.generated.resources.status_ready
+import airtether_kmp.shared.generated.resources.transfer_ingesting_ftp
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -48,6 +60,7 @@ import com.dynast.airtether.ui.layout.LocalExpressiveSpacing
 import com.dynast.airtether.ui.layout.expressiveSegmentedItemShape
 import com.dynast.airtether.ui.theme.AirTetherThemeTokens
 import com.dynast.airtether.ui.util.loadImageBitmapFromUri
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun FilmstripPanel(
@@ -81,7 +94,7 @@ fun FilmstripPanel(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "FILMSTRIP",
+                    text = stringResource(Res.string.filmstrip_header),
                     style = MaterialTheme.typography.labelLarge.copy(
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.8.sp
@@ -101,7 +114,7 @@ fun FilmstripPanel(
                                 .padding(horizontal = 8.dp, vertical = 3.dp)
                         ) {
                             Text(
-                                text = "$transferringCount INGEST",
+                                text = stringResource(Res.string.filmstrip_ingesting_count, transferringCount),
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = colorScheme.onPrimaryContainer
@@ -115,7 +128,7 @@ fun FilmstripPanel(
                             .padding(horizontal = 8.dp, vertical = 3.dp)
                     ) {
                         Text(
-                            text = "$completedCount READY",
+                            text = stringResource(Res.string.filmstrip_ready_count, completedCount),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = semantic.onSuccessContainer
@@ -148,9 +161,9 @@ fun FilmstripPanel(
                     ) {
                         Text(
                             text = if (minRatingFilter > 0) {
-                                "No photos with ★$minRatingFilter+ rating"
+                                stringResource(Res.string.filmstrip_empty_filtered, minRatingFilter)
                             } else {
-                                "No photos in queue"
+                                stringResource(Res.string.filmstrip_empty_queue)
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = colorScheme.onSurfaceVariant
@@ -164,7 +177,7 @@ fun FilmstripPanel(
                                     .padding(horizontal = 14.dp, vertical = 7.dp)
                             ) {
                                 Text(
-                                    text = "Show All",
+                                    text = stringResource(Res.string.action_show_all),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = colorScheme.onPrimaryContainer
@@ -220,6 +233,7 @@ private fun RatingFilterBar(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val semantic = AirTetherThemeTokens.semanticColors
+    val allLabel = stringResource(Res.string.filter_all)
 
     Row(
         modifier = modifier
@@ -244,7 +258,7 @@ private fun RatingFilterBar(
                 else -> colorScheme.onSurfaceVariant
             }
             val label = when (rating) {
-                0 -> "ALL"
+                0 -> allLabel
                 5 -> "★5"
                 else -> "★$rating+"
             }
@@ -382,7 +396,7 @@ private fun FilmstripItemCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Ingesting via FTP (Port 2121)...",
+                            text = stringResource(Res.string.transfer_ingesting_ftp),
                             fontSize = 10.sp,
                             color = colorScheme.primary,
                             fontWeight = FontWeight.SemiBold
@@ -429,7 +443,7 @@ private fun FilmstripItemCard(
                     }
 
                     Text(
-                        text = "READY",
+                        text = stringResource(Res.string.status_ready),
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (isSelected) colorScheme.onPrimaryContainer else semantic.success
@@ -459,7 +473,7 @@ private fun FilmstripItemCard(
                             .padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
                         Text(
-                            text = "RETRY",
+                            text = stringResource(Res.string.action_retry),
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
                             color = semantic.onDangerContainer
@@ -524,7 +538,7 @@ private fun ThumbnailPreviewBox(
                     .padding(horizontal = 5.dp, vertical = 1.dp)
             ) {
                 Text(
-                    text = "NEW",
+                    text = stringResource(Res.string.badge_new),
                     fontSize = 7.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = colorScheme.onPrimary

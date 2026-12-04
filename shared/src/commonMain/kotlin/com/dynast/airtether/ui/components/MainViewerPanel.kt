@@ -1,5 +1,39 @@
 package com.dynast.airtether.ui.components
 
+import airtether_kmp.shared.generated.resources.Res
+import airtether_kmp.shared.generated.resources.exif_aperture
+import airtether_kmp.shared.generated.resources.exif_asset
+import airtether_kmp.shared.generated.resources.exif_camera
+import airtether_kmp.shared.generated.resources.exif_focal
+import airtether_kmp.shared.generated.resources.exif_iso
+import airtether_kmp.shared.generated.resources.exif_shutter
+import airtether_kmp.shared.generated.resources.exif_unknown_body
+import airtether_kmp.shared.generated.resources.liveview_badge
+import airtether_kmp.shared.generated.resources.liveview_badge_res
+import airtether_kmp.shared.generated.resources.liveview_starting
+import airtether_kmp.shared.generated.resources.liveview_waiting
+import airtether_kmp.shared.generated.resources.toolbar_exif
+import airtether_kmp.shared.generated.resources.toolbar_follow_on
+import airtether_kmp.shared.generated.resources.toolbar_follow_paused
+import airtether_kmp.shared.generated.resources.toolbar_live_view_off
+import airtether_kmp.shared.generated.resources.toolbar_live_view_on
+import airtether_kmp.shared.generated.resources.toolbar_shutter
+import airtether_kmp.shared.generated.resources.toolbar_zoom_1to1
+import airtether_kmp.shared.generated.resources.toolbar_zoom_fit
+import airtether_kmp.shared.generated.resources.viewer_empty_subtitle
+import airtether_kmp.shared.generated.resources.viewer_empty_title
+import airtether_kmp.shared.generated.resources.viewer_extracting_preview
+import airtether_kmp.shared.generated.resources.viewer_hint_double_tap
+import airtether_kmp.shared.generated.resources.viewer_hint_paused
+import airtether_kmp.shared.generated.resources.viewer_jpg_decoded
+import airtether_kmp.shared.generated.resources.viewer_rate_label
+import airtether_kmp.shared.generated.resources.viewer_raw_extracted
+import airtether_kmp.shared.generated.resources.viewer_receiving_raw
+import airtether_kmp.shared.generated.resources.viewer_retry_ftp
+import airtether_kmp.shared.generated.resources.viewer_transfer_interrupted
+import airtether_kmp.shared.generated.resources.viewer_zoom_fit_label
+import airtether_kmp.shared.generated.resources.viewer_zoom_percent
+import airtether_kmp.shared.generated.resources.viewer_zoom_reset
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -67,6 +101,7 @@ import com.dynast.airtether.ui.layout.LocalExpressiveSpacing
 import com.dynast.airtether.ui.theme.AirTetherThemeTokens
 import com.dynast.airtether.ui.util.decodeImageBitmap
 import com.dynast.airtether.ui.util.loadImageBitmapFromUri
+import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
 @Composable
@@ -260,7 +295,11 @@ private fun ViewerFloatingToolbar(
         ) {
             // LiveView Toggle
             FloatingToolbarPill(
-                label = if (isLiveViewActive) "LIVE VIEW" else "LIVE",
+                label = if (isLiveViewActive) {
+                    stringResource(Res.string.toolbar_live_view_on)
+                } else {
+                    stringResource(Res.string.toolbar_live_view_off)
+                },
                 dotColor = if (isLiveViewActive) semantic.danger else colorScheme.onSurfaceVariant,
                 containerColor = if (isLiveViewActive) semantic.dangerContainer else Color.Transparent,
                 contentColor = if (isLiveViewActive) semantic.onDangerContainer else colorScheme.onSurface,
@@ -270,7 +309,7 @@ private fun ViewerFloatingToolbar(
             // PTP Shutter Trigger (visible when PTP connected or LiveView active)
             if (isPtpConnected || isLiveViewActive) {
                 FloatingToolbarPill(
-                    label = "SHUTTER",
+                    label = stringResource(Res.string.toolbar_shutter),
                     dotColor = semantic.warning,
                     containerColor = semantic.warningContainer,
                     contentColor = semantic.onWarningContainer,
@@ -280,7 +319,11 @@ private fun ViewerFloatingToolbar(
 
             // Live Follow Toggle
             FloatingToolbarPill(
-                label = if (isLiveFollowEnabled) "FOLLOW" else "PAUSED",
+                label = if (isLiveFollowEnabled) {
+                    stringResource(Res.string.toolbar_follow_on)
+                } else {
+                    stringResource(Res.string.toolbar_follow_paused)
+                },
                 dotColor = if (isLiveFollowEnabled) semantic.success else semantic.warning,
                 containerColor = if (isLiveFollowEnabled) semantic.successContainer else semantic.warningContainer,
                 contentColor = if (isLiveFollowEnabled) semantic.onSuccessContainer else semantic.onWarningContainer,
@@ -289,7 +332,7 @@ private fun ViewerFloatingToolbar(
 
             // EXIF HUD Toggle
             FloatingToolbarPill(
-                label = "EXIF",
+                label = stringResource(Res.string.toolbar_exif),
                 dotColor = null,
                 containerColor = if (isExifOverlayVisible) colorScheme.primaryContainer else Color.Transparent,
                 contentColor = if (isExifOverlayVisible) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
@@ -305,7 +348,11 @@ private fun ViewerFloatingToolbar(
                 )
 
                 FloatingToolbarPill(
-                    label = if (isZoomed) "FIT" else "1:1",
+                    label = if (isZoomed) {
+                        stringResource(Res.string.toolbar_zoom_fit)
+                    } else {
+                        stringResource(Res.string.toolbar_zoom_1to1)
+                    },
                     dotColor = null,
                     containerColor = if (isZoomed) colorScheme.primaryContainer else Color.Transparent,
                     contentColor = if (isZoomed) colorScheme.onPrimaryContainer else colorScheme.onSurface,
@@ -463,7 +510,7 @@ private fun EmbeddedPreviewFrame(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "RECEIVING RAW STREAM • ${status.progressPercent}%",
+                            text = stringResource(Res.string.viewer_receiving_raw, status.progressPercent),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Monospace,
@@ -479,7 +526,7 @@ private fun EmbeddedPreviewFrame(
                             trackColor = colorScheme.surfaceContainerHighest
                         )
                         Text(
-                            text = "Extracting embedded JPEG preview from TIFF byte offset...",
+                            text = stringResource(Res.string.viewer_extracting_preview),
                             fontSize = 11.sp,
                             color = colorScheme.onSurfaceVariant
                         )
@@ -507,9 +554,9 @@ private fun EmbeddedPreviewFrame(
                     )
                     Text(
                         text = if (item.isRaw) {
-                            "Embedded Full-Size Preview JPEG • Extracted in 18ms (Zero Bayer Demosaic)"
+                            stringResource(Res.string.viewer_raw_extracted)
                         } else {
-                            "Direct Full-Resolution JPEG • Decoded in 12ms"
+                            stringResource(Res.string.viewer_jpg_decoded)
                         },
                         fontSize = 10.sp,
                         color = Color(0xFF6EE7B7)
@@ -529,7 +576,7 @@ private fun EmbeddedPreviewFrame(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = "TRANSFER INTERRUPTED",
+                            text = stringResource(Res.string.viewer_transfer_interrupted),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = semantic.danger
@@ -547,7 +594,7 @@ private fun EmbeddedPreviewFrame(
                                 .padding(horizontal = 16.dp, vertical = 8.dp)
                         ) {
                             Text(
-                                text = "Retry FTP Ingestion",
+                                text = stringResource(Res.string.viewer_retry_ftp),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = semantic.onDangerContainer
@@ -586,7 +633,11 @@ private fun ViewerTopHudBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             val zoomPercent = (scale * 100).roundToInt()
-            val zoomText = if (scale > 1.05f) "ZOOM ${zoomPercent}% (1:1)" else "FIT (100%)"
+            val zoomText = if (scale > 1.05f) {
+                stringResource(Res.string.viewer_zoom_percent, zoomPercent)
+            } else {
+                stringResource(Res.string.viewer_zoom_fit_label)
+            }
 
             Row(
                 modifier = Modifier
@@ -612,7 +663,7 @@ private fun ViewerTopHudBar(
                 )
                 if (scale > 1.05f) {
                     Text(
-                        text = "• RESET",
+                        text = stringResource(Res.string.viewer_zoom_reset),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
@@ -628,9 +679,9 @@ private fun ViewerTopHudBar(
             ) {
                 Text(
                     text = if (isLiveFollowEnabled) {
-                        "Double-tap for 1:1 zoom"
+                        stringResource(Res.string.viewer_hint_double_tap)
                     } else {
-                        "Paused • ${item.fileName}"
+                        stringResource(Res.string.viewer_hint_paused, item.fileName)
                     },
                     fontSize = 11.sp,
                     color = colorScheme.onSurfaceVariant
@@ -649,7 +700,7 @@ private fun ViewerTopHudBar(
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
-                text = "RATE",
+                text = stringResource(Res.string.viewer_rate_label),
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 color = colorScheme.onSurfaceVariant,
@@ -696,42 +747,42 @@ private fun FloatingExifBar(
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             ExifMetricColumn(
-                label = "CAMERA",
-                value = exif?.cameraModel ?: "Unknown Body"
+                label = stringResource(Res.string.exif_camera),
+                value = exif?.cameraModel ?: stringResource(Res.string.exif_unknown_body)
             )
 
             ExifVerticalDivider()
 
             ExifMetricColumn(
-                label = "FOCAL",
+                label = stringResource(Res.string.exif_focal),
                 value = exif?.focalLength ?: "--"
             )
 
             ExifVerticalDivider()
 
             ExifMetricColumn(
-                label = "APERTURE",
+                label = stringResource(Res.string.exif_aperture),
                 value = exif?.aperture ?: "--"
             )
 
             ExifVerticalDivider()
 
             ExifMetricColumn(
-                label = "SHUTTER",
+                label = stringResource(Res.string.exif_shutter),
                 value = exif?.shutterSpeed ?: "--"
             )
 
             ExifVerticalDivider()
 
             ExifMetricColumn(
-                label = "ISO",
+                label = stringResource(Res.string.exif_iso),
                 value = exif?.iso?.let { "ISO $it" } ?: "--"
             )
 
             ExifVerticalDivider()
 
             ExifMetricColumn(
-                label = "ASSET",
+                label = stringResource(Res.string.exif_asset),
                 value = "${item.formatBadge} (${item.formattedFileSize})",
                 valueColor = if (item.isRaw) semantic.warning else colorScheme.primary
             )
@@ -797,12 +848,12 @@ private fun EmptyViewerPlaceholder(
                     .background(colorScheme.primary)
             )
             Text(
-                text = "Waiting for incoming camera transfer on FTP Port 2121...",
+                text = stringResource(Res.string.viewer_empty_title),
                 style = MaterialTheme.typography.titleSmall,
                 color = colorScheme.onSurface
             )
             Text(
-                text = "Release the camera shutter or click '+ Simulate FTP' in the top bar.",
+                text = stringResource(Res.string.viewer_empty_subtitle),
                 style = MaterialTheme.typography.bodySmall,
                 color = colorScheme.onSurfaceVariant
             )
@@ -845,13 +896,13 @@ private fun LiveViewViewport(
                         .background(semantic.danger)
                 )
                 Text(
-                    text = "Starting Nikon PTP LiveView stream...",
+                    text = stringResource(Res.string.liveview_starting),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
                     color = Color.White
                 )
                 Text(
-                    text = "Waiting for GetLiveViewImage (0x9203) JPEG frames.",
+                    text = stringResource(Res.string.liveview_waiting),
                     fontSize = 12.sp,
                     color = Color.White.copy(alpha = 0.72f)
                 )
@@ -876,9 +927,9 @@ private fun LiveViewViewport(
                     .background(semantic.danger)
             )
             val resLabel = if (frame != null && frame.width > 0 && frame.height > 0) {
-                "LIVE VIEW • ${frame.width}×${frame.height}"
+                stringResource(Res.string.liveview_badge_res, frame.width, frame.height)
             } else {
-                "LIVE VIEW"
+                stringResource(Res.string.liveview_badge)
             }
             Text(
                 text = resLabel,

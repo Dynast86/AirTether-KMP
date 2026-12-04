@@ -1,5 +1,41 @@
 package com.dynast.airtether.ui.components
 
+import airtether_kmp.shared.generated.resources.Res
+import airtether_kmp.shared.generated.resources.action_cancel
+import airtether_kmp.shared.generated.resources.action_clear_sample
+import airtether_kmp.shared.generated.resources.action_phone_cam
+import airtether_kmp.shared.generated.resources.action_save
+import airtether_kmp.shared.generated.resources.action_simulate_ftp
+import airtether_kmp.shared.generated.resources.action_wifi_ptp
+import airtether_kmp.shared.generated.resources.app_name
+import airtether_kmp.shared.generated.resources.dialog_rename_session_label
+import airtether_kmp.shared.generated.resources.dialog_rename_session_title
+import airtether_kmp.shared.generated.resources.dialog_wifi_ptp_connect
+import airtether_kmp.shared.generated.resources.dialog_wifi_ptp_desc
+import airtether_kmp.shared.generated.resources.dialog_wifi_ptp_ip_label
+import airtether_kmp.shared.generated.resources.dialog_wifi_ptp_port_label
+import airtether_kmp.shared.generated.resources.dialog_wifi_ptp_title
+import airtether_kmp.shared.generated.resources.ftp_status_error
+import airtether_kmp.shared.generated.resources.ftp_status_running
+import airtether_kmp.shared.generated.resources.ftp_status_starting
+import airtether_kmp.shared.generated.resources.ftp_status_stopped
+import airtether_kmp.shared.generated.resources.menu_appearance_header
+import airtether_kmp.shared.generated.resources.ptp_status_off
+import airtether_kmp.shared.generated.resources.ptp_status_on
+import airtether_kmp.shared.generated.resources.session_label
+import airtether_kmp.shared.generated.resources.status_wifi_ptp_connected
+import airtether_kmp.shared.generated.resources.theme_auto_short
+import airtether_kmp.shared.generated.resources.theme_color_harmony_subtitle_android
+import airtether_kmp.shared.generated.resources.theme_color_harmony_subtitle_default
+import airtether_kmp.shared.generated.resources.theme_color_harmony_title
+import airtether_kmp.shared.generated.resources.theme_dark_short
+import airtether_kmp.shared.generated.resources.theme_dark_subtitle
+import airtether_kmp.shared.generated.resources.theme_dark_title
+import airtether_kmp.shared.generated.resources.theme_light_short
+import airtether_kmp.shared.generated.resources.theme_light_subtitle
+import airtether_kmp.shared.generated.resources.theme_light_title
+import airtether_kmp.shared.generated.resources.theme_system_subtitle
+import airtether_kmp.shared.generated.resources.theme_system_title
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -45,6 +81,7 @@ import com.dynast.airtether.model.ThemeMode
 import com.dynast.airtether.ui.layout.LocalExpressiveSpacing
 import com.dynast.airtether.ui.theme.AirTetherThemeTokens
 import com.dynast.airtether.ui.theme.isPlatformDynamicColorSupported
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun TetheringTopBar(
@@ -88,7 +125,7 @@ fun TetheringTopBar(
             textContentColor = colorScheme.onSurfaceVariant,
             title = {
                 Text(
-                    text = "Connect Wi-Fi PTP / Virtual Phone Cam",
+                    text = stringResource(Res.string.dialog_wifi_ptp_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -96,7 +133,7 @@ fun TetheringTopBar(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        text = "Enter Nikon camera or Phone Virtual Camera IP address on the same Wi-Fi.",
+                        text = stringResource(Res.string.dialog_wifi_ptp_desc),
                         style = MaterialTheme.typography.bodySmall,
                         color = colorScheme.onSurfaceVariant
                     )
@@ -105,7 +142,7 @@ fun TetheringTopBar(
                         onValueChange = { draftPtpHost = it },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
-                        label = { Text("IP Address (e.g. 192.168.0.15)") },
+                        label = { Text(stringResource(Res.string.dialog_wifi_ptp_ip_label)) },
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
@@ -113,7 +150,7 @@ fun TetheringTopBar(
                         onValueChange = { draftPtpPort = it.filter(Char::isDigit) },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
-                        label = { Text("PTP/IP Port (default 15740)") },
+                        label = { Text(stringResource(Res.string.dialog_wifi_ptp_port_label)) },
                         modifier = Modifier.fillMaxWidth()
                     )
                     if (!ptpErrorMessage.isNullOrBlank()) {
@@ -134,12 +171,15 @@ fun TetheringTopBar(
                         isConnectingWifiPtp = false
                     }
                 ) {
-                    Text("Connect & LiveView", fontWeight = FontWeight.Bold)
+                    Text(
+                        text = stringResource(Res.string.dialog_wifi_ptp_connect),
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { isConnectingWifiPtp = false }) {
-                    Text("Cancel")
+                    Text(stringResource(Res.string.action_cancel))
                 }
             }
         )
@@ -154,7 +194,7 @@ fun TetheringTopBar(
             textContentColor = colorScheme.onSurfaceVariant,
             title = {
                 Text(
-                    text = "Rename Session",
+                    text = stringResource(Res.string.dialog_rename_session_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -165,7 +205,7 @@ fun TetheringTopBar(
                     onValueChange = { draftSessionName = it },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
-                    label = { Text("Session Name") },
+                    label = { Text(stringResource(Res.string.dialog_rename_session_label)) },
                     modifier = Modifier.fillMaxWidth()
                 )
             },
@@ -177,12 +217,15 @@ fun TetheringTopBar(
                         isEditingSessionName = false
                     }
                 ) {
-                    Text("Save", fontWeight = FontWeight.Bold)
+                    Text(
+                        text = stringResource(Res.string.action_save),
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { isEditingSessionName = false }) {
-                    Text("Cancel")
+                    Text(stringResource(Res.string.action_cancel))
                 }
             }
         )
@@ -199,43 +242,47 @@ fun TetheringTopBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Left: Brand + Session Name + FTP IP/Port Badge + PTP Status
+            // Fixed Left Brand: AirTether stays pinned while items from Session onward scroll
             Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(colorScheme.primary)
+                )
+                Text(
+                    text = stringResource(Res.string.app_name),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.4.sp
+                    ),
+                    color = colorScheme.onSurface,
+                    maxLines = 1
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .height(20.dp)
+                    .width(1.dp)
+                    .background(colorScheme.outlineVariant)
+            )
+
+            // Horizontally Scrollable Controls starting from SESSION
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .horizontalScroll(rememberScrollState()),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(10.dp)
-                            .clip(CircleShape)
-                            .background(colorScheme.primary)
-                    )
-                    Text(
-                        text = "AirTether",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.4.sp
-                        ),
-                        color = colorScheme.onSurface
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .height(20.dp)
-                        .width(1.dp)
-                        .background(colorScheme.outlineVariant)
-                )
-
                 Row(
                     modifier = Modifier
                         .clip(CircleShape)
@@ -249,7 +296,7 @@ fun TetheringTopBar(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = "SESSION",
+                        text = stringResource(Res.string.session_label),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         color = colorScheme.onSurfaceVariant
@@ -283,19 +330,12 @@ fun TetheringTopBar(
                     isConnected = isPtpConnected,
                     onClick = onTogglePtpSession
                 )
-            }
 
-            Spacer(modifier = Modifier.weight(1f, fill = false))
+                Spacer(modifier = Modifier.width(4.dp))
 
-            // Right: Connection & Utility Actions + Appearance Menu
-            // (Capture/Viewing controls live in the Viewer's bottom Floating Action Toolbar)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
                 if (hasMockItems) {
                     ExpressivePillChip(
-                        label = "Clear Sample",
+                        label = stringResource(Res.string.action_clear_sample),
                         containerColor = colorScheme.surfaceContainerHigh,
                         contentColor = colorScheme.onSurfaceVariant,
                         onClick = onClearMockItems
@@ -304,7 +344,7 @@ fun TetheringTopBar(
 
                 if (onOpenVirtualCamera != null) {
                     ExpressivePillChip(
-                        label = "Phone Cam",
+                        label = stringResource(Res.string.action_phone_cam),
                         containerColor = semantic.successContainer,
                         contentColor = semantic.onSuccessContainer,
                         onClick = onOpenVirtualCamera
@@ -312,7 +352,11 @@ fun TetheringTopBar(
                 }
 
                 ExpressivePillChip(
-                    label = if (ptpEndpointLabel != null && isPtpConnected) "Wi-Fi: $ptpEndpointLabel" else "Wi-Fi PTP",
+                    label = if (ptpEndpointLabel != null && isPtpConnected) {
+                        stringResource(Res.string.status_wifi_ptp_connected, ptpEndpointLabel)
+                    } else {
+                        stringResource(Res.string.action_wifi_ptp)
+                    },
                     containerColor = if (ptpEndpointLabel != null && isPtpConnected) {
                         colorScheme.primaryContainer
                     } else {
@@ -336,7 +380,7 @@ fun TetheringTopBar(
                     modifier = Modifier.height(34.dp)
                 ) {
                     Text(
-                        text = "+ Simulate FTP",
+                        text = stringResource(Res.string.action_simulate_ftp),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -345,9 +389,9 @@ fun TetheringTopBar(
                 // Expressive Theme & Color Harmony Menu
                 Box {
                     val themeLabel = when (themeMode) {
-                        ThemeMode.SYSTEM -> "AUTO"
-                        ThemeMode.LIGHT -> "LIGHT"
-                        ThemeMode.DARK -> "DARK"
+                        ThemeMode.SYSTEM -> stringResource(Res.string.theme_auto_short)
+                        ThemeMode.LIGHT -> stringResource(Res.string.theme_light_short)
+                        ThemeMode.DARK -> stringResource(Res.string.theme_dark_short)
                     }
                     val themeIcon = when (themeMode) {
                         ThemeMode.SYSTEM -> "◐"
@@ -383,7 +427,7 @@ fun TetheringTopBar(
                         containerColor = colorScheme.surfaceContainerHigh
                     ) {
                         Text(
-                            text = "APPEARANCE",
+                            text = stringResource(Res.string.menu_appearance_header),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.8.sp,
@@ -392,8 +436,8 @@ fun TetheringTopBar(
                         )
                         ThemeModeOptionItem(
                             icon = "◐",
-                            title = "System (Auto)",
-                            subtitle = "Follow OS Dark / Light",
+                            title = stringResource(Res.string.theme_system_title),
+                            subtitle = stringResource(Res.string.theme_system_subtitle),
                             selected = themeMode == ThemeMode.SYSTEM,
                             onClick = {
                                 onSetThemeMode(ThemeMode.SYSTEM)
@@ -402,8 +446,8 @@ fun TetheringTopBar(
                         )
                         ThemeModeOptionItem(
                             icon = "☀",
-                            title = "Light Mode",
-                            subtitle = "Bright studio surface",
+                            title = stringResource(Res.string.theme_light_title),
+                            subtitle = stringResource(Res.string.theme_light_subtitle),
                             selected = themeMode == ThemeMode.LIGHT,
                             onClick = {
                                 onSetThemeMode(ThemeMode.LIGHT)
@@ -412,8 +456,8 @@ fun TetheringTopBar(
                         )
                         ThemeModeOptionItem(
                             icon = "☾",
-                            title = "Dark Mode",
-                            subtitle = "Low-glare darkroom",
+                            title = stringResource(Res.string.theme_dark_title),
+                            subtitle = stringResource(Res.string.theme_dark_subtitle),
                             selected = themeMode == ThemeMode.DARK,
                             onClick = {
                                 onSetThemeMode(ThemeMode.DARK)
@@ -435,16 +479,16 @@ fun TetheringTopBar(
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "Color Harmony",
+                                            text = stringResource(Res.string.theme_color_harmony_title),
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = colorScheme.onSurface
                                         )
                                         Text(
                                             text = if (isPlatformDynamicColorSupported) {
-                                                "Android Dynamic Color + Harmony"
+                                                stringResource(Res.string.theme_color_harmony_subtitle_android)
                                             } else {
-                                                "Harmonize status accents"
+                                                stringResource(Res.string.theme_color_harmony_subtitle_default)
                                             },
                                             fontSize = 11.sp,
                                             color = colorScheme.onSurfaceVariant
@@ -554,7 +598,11 @@ private fun PtpStatusChip(
     val dotColor = if (isConnected) semantic.success else colorScheme.onSurfaceVariant
     val containerColor = if (isConnected) semantic.successContainer else colorScheme.surfaceContainerHigh
     val textColor = if (isConnected) semantic.onSuccessContainer else colorScheme.onSurface
-    val label = if (isConnected) "PTP: ON" else "PTP: OFF"
+    val label = if (isConnected) {
+        stringResource(Res.string.ptp_status_on)
+    } else {
+        stringResource(Res.string.ptp_status_off)
+    }
 
     Row(
         modifier = Modifier
@@ -591,25 +639,25 @@ private fun FtpServerStatusBadge(
     val (dotColor, statusLabel, containerColor, textColor) = when (serverStatus) {
         is ServerStatus.Running -> Quadruple(
             semantic.success,
-            "FTP • ${serverStatus.ipAddress}:${serverStatus.port}",
+            stringResource(Res.string.ftp_status_running, serverStatus.ipAddress, serverStatus.port),
             semantic.successContainer,
             semantic.onSuccessContainer
         )
         ServerStatus.Starting -> Quadruple(
             semantic.warning,
-            "FTP STARTING...",
+            stringResource(Res.string.ftp_status_starting),
             semantic.warningContainer,
             semantic.onWarningContainer
         )
         ServerStatus.Stopped -> Quadruple(
             colorScheme.onSurfaceVariant,
-            "FTP STOPPED",
+            stringResource(Res.string.ftp_status_stopped),
             colorScheme.surfaceContainerHigh,
             colorScheme.onSurfaceVariant
         )
         is ServerStatus.Error -> Quadruple(
             semantic.danger,
-            "FTP ERROR • ${serverStatus.message}",
+            stringResource(Res.string.ftp_status_error, serverStatus.message),
             semantic.dangerContainer,
             semantic.onDangerContainer
         )
