@@ -12,6 +12,7 @@ import com.dynast.airtether.model.ExifMetadata
 import com.dynast.airtether.model.ServerStatus
 import com.dynast.airtether.model.TetherMediaItem
 import com.dynast.airtether.model.TetheringUiState
+import com.dynast.airtether.model.ThemeMode
 import com.dynast.airtether.model.TransferStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +46,8 @@ sealed interface TetheringIntent {
     data object ToggleLiveView : TetheringIntent
     data object TriggerPtpShutter : TetheringIntent
     data class ConnectWifiPtp(val host: String, val port: Int = 15740) : TetheringIntent
+    data class SetThemeMode(val mode: ThemeMode) : TetheringIntent
+    data object ToggleDynamicColor : TetheringIntent
 }
 
 /**
@@ -133,6 +136,10 @@ class TetheringViewModel(
             TetheringIntent.ToggleLiveView -> handleToggleLiveView()
             TetheringIntent.TriggerPtpShutter -> handleTriggerPtpShutter()
             is TetheringIntent.ConnectWifiPtp -> handleConnectWifiPtp(intent.host, intent.port)
+            is TetheringIntent.SetThemeMode -> _uiState.update { it.copy(themeMode = intent.mode) }
+            TetheringIntent.ToggleDynamicColor -> _uiState.update {
+                it.copy(isDynamicColorEnabled = !it.isDynamicColorEnabled)
+            }
         }
     }
 

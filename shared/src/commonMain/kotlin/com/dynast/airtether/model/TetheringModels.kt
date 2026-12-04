@@ -85,6 +85,15 @@ sealed interface ServerStatus {
 }
 
 /**
+ * Application color theme mode (Follow System / Light / Dark).
+ */
+enum class ThemeMode {
+    SYSTEM,
+    LIGHT,
+    DARK
+}
+
+/**
  * Single source of truth UI state for the Tethering screen (MVI / UDF).
  */
 data class TetheringUiState(
@@ -99,7 +108,9 @@ data class TetheringUiState(
     val isLiveViewActive: Boolean = false,
     val liveViewFrame: com.dynast.airtether.domain.port.LiveViewFramePacket? = null,
     val ptpEndpointLabel: String? = null,
-    val ptpErrorMessage: String? = null
+    val ptpErrorMessage: String? = null,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val isDynamicColorEnabled: Boolean = true
 ) {
     val visibleItems: List<TetherMediaItem>
         get() = if (minRatingFilter <= 0) items else items.filter { it.rating >= minRatingFilter }

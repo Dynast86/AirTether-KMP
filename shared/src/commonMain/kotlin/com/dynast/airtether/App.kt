@@ -1,10 +1,12 @@
 package com.dynast.airtether
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dynast.airtether.ingest.AirTetherRuntime
-import com.dynast.airtether.ui.TetheringScreen
+import com.dynast.airtether.ui.TetheringScreenContent
 import com.dynast.airtether.ui.theme.AirTetherTheme
 import com.dynast.airtether.viewmodel.TetheringViewModel
 
@@ -13,26 +15,31 @@ import com.dynast.airtether.viewmodel.TetheringViewModel
 fun App(
     onOpenVirtualCamera: (() -> Unit)? = null,
 ) {
-    AirTetherTheme {
-        val vm = viewModel {
-            TetheringViewModel(
-                autoSimulateInitialTransfer = true,
-                ingestService = AirTetherRuntime.ftpIngestService,
-                rawPreviewExtractor = AirTetherRuntime.rawPreviewExtractor,
-                photoStorage = AirTetherRuntime.photoStorage,
-                cullingRepository = AirTetherRuntime.cullingRepository,
-                ftpHostController = AirTetherRuntime.ftpHostController,
-                ptpSessionManager = AirTetherRuntime.ptpSessionAdapter,
-                ptpIngestionEvents = AirTetherRuntime.ptpSessionAdapter.ingestionEvents,
-                onConnectWifiPtp = { host, port ->
-                    AirTetherRuntime.connectWifiPtp(host = host, port = port, autoStartLiveView = true)
-                },
-            )
-        }
-        TetheringScreen(
-            viewModel = vm,
+    val vm = viewModel {
+        TetheringViewModel(
+            autoSimulateInitialTransfer = true,
+            ingestService = AirTetherRuntime.ftpIngestService,
+            rawPreviewExtractor = AirTetherRuntime.rawPreviewExtractor,
+            photoStorage = AirTetherRuntime.photoStorage,
+            cullingRepository = AirTetherRuntime.cullingRepository,
+            ftpHostController = AirTetherRuntime.ftpHostController,
+            ptpSessionManager = AirTetherRuntime.ptpSessionAdapter,
+            ptpIngestionEvents = AirTetherRuntime.ptpSessionAdapter.ingestionEvents,
+            onConnectWifiPtp = { host, port ->
+                AirTetherRuntime.connectWifiPtp(host = host, port = port, autoStartLiveView = true)
+            },
+        )
+    }
+    val uiState by vm.uiState.collectAsStateWithLifecycle()
+
+    AirTetherTheme(
+        themeMode = uiState.themeMode,
+        dynamicColor = uiState.isDynamicColorEnabled,
+    ) {
+        TetheringScreenContent(
+            uiState = uiState,
+            onIntent = vm::onIntent,
             onOpenVirtualCamera = onOpenVirtualCamera,
         )
     }
 }
-

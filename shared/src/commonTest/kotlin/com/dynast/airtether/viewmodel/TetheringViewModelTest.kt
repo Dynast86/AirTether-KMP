@@ -187,6 +187,26 @@ class TetheringViewModelTest {
         viewModel.onIntent(TetheringIntent.TogglePtpSession)
         assertFalse(viewModel.uiState.value.isPtpConnected)
     }
+
+    @Test
+    fun themeModeAndDynamicColorIntentsUpdateState() {
+        val viewModel = createTestViewModel()
+
+        assertEquals(com.dynast.airtether.model.ThemeMode.SYSTEM, viewModel.uiState.value.themeMode)
+        assertTrue(viewModel.uiState.value.isDynamicColorEnabled)
+
+        viewModel.onIntent(TetheringIntent.SetThemeMode(com.dynast.airtether.model.ThemeMode.LIGHT))
+        assertEquals(com.dynast.airtether.model.ThemeMode.LIGHT, viewModel.uiState.value.themeMode)
+
+        viewModel.onIntent(TetheringIntent.SetThemeMode(com.dynast.airtether.model.ThemeMode.DARK))
+        assertEquals(com.dynast.airtether.model.ThemeMode.DARK, viewModel.uiState.value.themeMode)
+
+        viewModel.onIntent(TetheringIntent.ToggleDynamicColor)
+        assertFalse(viewModel.uiState.value.isDynamicColorEnabled)
+
+        viewModel.onIntent(TetheringIntent.ToggleDynamicColor)
+        assertTrue(viewModel.uiState.value.isDynamicColorEnabled)
+    }
 }
 
 private class FakePtpSessionManager : com.dynast.airtether.domain.port.PtpSessionManager {

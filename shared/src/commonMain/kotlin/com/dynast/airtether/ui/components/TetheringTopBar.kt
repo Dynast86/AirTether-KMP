@@ -3,23 +3,30 @@ package com.dynast.airtether.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,15 +42,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dynast.airtether.model.ServerStatus
-import com.dynast.airtether.ui.theme.StudioBorder
-import com.dynast.airtether.ui.theme.StudioDanger
-import com.dynast.airtether.ui.theme.StudioPrimary
-import com.dynast.airtether.ui.theme.StudioSecondary
-import com.dynast.airtether.ui.theme.StudioSurface
-import com.dynast.airtether.ui.theme.StudioSurfaceVariant
-import com.dynast.airtether.ui.theme.StudioTextPrimary
-import com.dynast.airtether.ui.theme.StudioTextSecondary
-import com.dynast.airtether.ui.theme.StudioWarning
+import com.dynast.airtether.model.ThemeMode
+import com.dynast.airtether.ui.layout.LocalExpressiveSpacing
+import com.dynast.airtether.ui.theme.AirTetherThemeTokens
+import com.dynast.airtether.ui.theme.isPlatformDynamicColorSupported
 
 @Composable
 fun TetheringTopBar(
@@ -57,6 +59,8 @@ fun TetheringTopBar(
     isLiveViewActive: Boolean,
     ptpEndpointLabel: String? = null,
     ptpErrorMessage: String? = null,
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    isDynamicColorEnabled: Boolean = true,
     onToggleLiveFollow: () -> Unit,
     onToggleExifOverlay: () -> Unit,
     onSimulateIncomingPhoto: () -> Unit,
@@ -67,80 +71,70 @@ fun TetheringTopBar(
     onToggleLiveView: () -> Unit,
     onTriggerShutter: () -> Unit,
     onConnectWifiPtp: (host: String, port: Int) -> Unit = { _, _ -> },
+    onSetThemeMode: (ThemeMode) -> Unit = {},
+    onToggleDynamicColor: () -> Unit = {},
     onOpenVirtualCamera: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val semantic = AirTetherThemeTokens.semanticColors
+    val spacing = LocalExpressiveSpacing.current
+
     var isEditingSessionName by remember { mutableStateOf(false) }
     var draftSessionName by remember(sessionName) { mutableStateOf(sessionName) }
     var isConnectingWifiPtp by remember { mutableStateOf(false) }
     var draftPtpHost by remember { mutableStateOf("192.168.0.") }
     var draftPtpPort by remember { mutableStateOf("15740") }
+    var isAppearanceMenuOpen by remember { mutableStateOf(false) }
 
     if (isConnectingWifiPtp) {
         AlertDialog(
             onDismissRequest = { isConnectingWifiPtp = false },
-            containerColor = StudioSurface,
-            titleContentColor = StudioTextPrimary,
-            textContentColor = StudioTextSecondary,
+            shape = RoundedCornerShape(28.dp),
+            containerColor = colorScheme.surfaceContainerHigh,
+            titleContentColor = colorScheme.onSurface,
+            textContentColor = colorScheme.onSurfaceVariant,
             title = {
                 Text(
                     text = "Connect Wi-Fi PTP / Virtual Phone Cam",
-                    fontSize = 15.sp,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
             },
             text = {
-                androidx.compose.foundation.layout.Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         text = "Enter Nikon camera or Phone Virtual Camera IP address on the same Wi-Fi.",
-                        fontSize = 12.sp,
-                        color = StudioTextSecondary
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colorScheme.onSurfaceVariant
                     )
                     OutlinedTextField(
                         value = draftPtpHost,
                         onValueChange = { draftPtpHost = it },
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
                         label = { Text("IP Address (e.g. 192.168.0.15)") },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = StudioTextPrimary,
-                            unfocusedTextColor = StudioTextPrimary,
-                            focusedBorderColor = StudioPrimary,
-                            unfocusedBorderColor = StudioBorder,
-                            focusedLabelColor = StudioPrimary,
-                            unfocusedLabelColor = StudioTextSecondary,
-                            cursorColor = StudioPrimary
-                        ),
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = draftPtpPort,
                         onValueChange = { draftPtpPort = it.filter(Char::isDigit) },
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
                         label = { Text("PTP/IP Port (default 15740)") },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = StudioTextPrimary,
-                            unfocusedTextColor = StudioTextPrimary,
-                            focusedBorderColor = StudioPrimary,
-                            unfocusedBorderColor = StudioBorder,
-                            focusedLabelColor = StudioPrimary,
-                            unfocusedLabelColor = StudioTextSecondary,
-                            cursorColor = StudioPrimary
-                        ),
                         modifier = Modifier.fillMaxWidth()
                     )
                     if (!ptpErrorMessage.isNullOrBlank()) {
                         Text(
                             text = ptpErrorMessage,
-                            fontSize = 11.sp,
-                            color = StudioDanger
+                            style = MaterialTheme.typography.labelSmall,
+                            color = semantic.danger
                         )
                     }
                 }
             },
             confirmButton = {
-                TextButton(
+                FilledTonalButton(
                     enabled = draftPtpHost.trim().isNotEmpty(),
                     onClick = {
                         val port = draftPtpPort.toIntOrNull() ?: 15740
@@ -148,12 +142,12 @@ fun TetheringTopBar(
                         isConnectingWifiPtp = false
                     }
                 ) {
-                    Text("Connect & LiveView", color = StudioPrimary, fontWeight = FontWeight.Bold)
+                    Text("Connect & LiveView", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { isConnectingWifiPtp = false }) {
-                    Text("Cancel", color = StudioTextSecondary)
+                    Text("Cancel")
                 }
             }
         )
@@ -162,13 +156,14 @@ fun TetheringTopBar(
     if (isEditingSessionName) {
         AlertDialog(
             onDismissRequest = { isEditingSessionName = false },
-            containerColor = StudioSurface,
-            titleContentColor = StudioTextPrimary,
-            textContentColor = StudioTextSecondary,
+            shape = RoundedCornerShape(28.dp),
+            containerColor = colorScheme.surfaceContainerHigh,
+            titleContentColor = colorScheme.onSurface,
+            textContentColor = colorScheme.onSurfaceVariant,
             title = {
                 Text(
                     text = "Rename Session",
-                    fontSize = 16.sp,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
             },
@@ -177,56 +172,50 @@ fun TetheringTopBar(
                     value = draftSessionName,
                     onValueChange = { draftSessionName = it },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     label = { Text("Session Name") },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = StudioTextPrimary,
-                        unfocusedTextColor = StudioTextPrimary,
-                        focusedBorderColor = StudioPrimary,
-                        unfocusedBorderColor = StudioBorder,
-                        focusedLabelColor = StudioPrimary,
-                        unfocusedLabelColor = StudioTextSecondary,
-                        cursorColor = StudioPrimary
-                    ),
                     modifier = Modifier.fillMaxWidth()
                 )
             },
             confirmButton = {
-                TextButton(
+                FilledTonalButton(
                     enabled = draftSessionName.trim().isNotEmpty(),
                     onClick = {
                         onUpdateSessionName(draftSessionName)
                         isEditingSessionName = false
                     }
                 ) {
-                    Text("Save", color = StudioPrimary, fontWeight = FontWeight.Bold)
+                    Text("Save", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { isEditingSessionName = false }) {
-                    Text("Cancel", color = StudioTextSecondary)
+                    Text("Cancel")
                 }
             }
         )
     }
 
     Surface(
-        color = StudioSurface,
+        color = colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(spacing.paneCornerRadius),
+        tonalElevation = 1.dp,
         modifier = modifier
             .fillMaxWidth()
-            .height(56.dp)
-            .border(width = 1.dp, color = StudioBorder)
+            .height(spacing.topBarHeight)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Left: Brand + Session Name + FTP IP/Port Badge
+            // Left: Brand + Session Name + FTP IP/Port Badge + PTP Status
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -236,15 +225,15 @@ fun TetheringTopBar(
                         modifier = Modifier
                             .size(10.dp)
                             .clip(CircleShape)
-                            .background(StudioPrimary)
+                            .background(colorScheme.primary)
                     )
                     Text(
                         text = "AirTether",
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.5.sp
+                            letterSpacing = 0.4.sp
                         ),
-                        color = StudioTextPrimary
+                        color = colorScheme.onSurface
                     )
                 }
 
@@ -252,45 +241,44 @@ fun TetheringTopBar(
                     modifier = Modifier
                         .height(20.dp)
                         .width(1.dp)
-                        .background(StudioBorder)
+                        .background(colorScheme.outlineVariant)
                 )
 
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(StudioSurfaceVariant)
-                        .border(1.dp, StudioBorder, RoundedCornerShape(6.dp))
+                        .clip(CircleShape)
+                        .background(colorScheme.surfaceContainerHigh)
                         .clickable {
                             draftSessionName = sessionName
                             isEditingSessionName = true
                         }
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
                         text = "SESSION",
                         fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = StudioTextSecondary
+                        fontWeight = FontWeight.Bold,
+                        color = colorScheme.onSurfaceVariant
                     )
                     Text(
                         text = sessionName,
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.SemiBold,
                         fontFamily = FontFamily.Monospace,
-                        color = StudioTextPrimary
+                        color = colorScheme.onSurface
                     )
                     Text(
                         text = "($totalCount)",
                         fontSize = 11.sp,
-                        color = StudioPrimary,
-                        fontWeight = FontWeight.SemiBold
+                        color = colorScheme.primary,
+                        fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = "✎",
                         fontSize = 11.sp,
-                        color = StudioTextSecondary
+                        color = colorScheme.onSurfaceVariant
                     )
                 }
 
@@ -305,69 +293,45 @@ fun TetheringTopBar(
                 )
             }
 
-            // Right: Clear Sample, LiveView, Shutter, Simulate Shot, Live Follow, EXIF HUD
+            Spacer(modifier = Modifier.weight(1f, fill = false))
+
+            // Right: Clear Sample, Phone Cam, Wi-Fi PTP, LiveView, Shutter, Simulate Shot, Live Follow, EXIF, Theme Menu
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (hasMockItems) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(StudioSurfaceVariant)
-                            .border(1.dp, StudioBorder, RoundedCornerShape(8.dp))
-                            .clickable(onClick = onClearMockItems)
-                            .padding(horizontal = 10.dp, vertical = 7.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "Clear Sample",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = StudioTextSecondary
-                        )
-                    }
+                    ExpressivePillChip(
+                        label = "Clear Sample",
+                        containerColor = colorScheme.surfaceContainerHigh,
+                        contentColor = colorScheme.onSurfaceVariant,
+                        onClick = onClearMockItems
+                    )
                 }
 
                 if (onOpenVirtualCamera != null) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(StudioSecondary.copy(alpha = 0.16f))
-                            .border(1.dp, StudioSecondary.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
-                            .clickable(onClick = onOpenVirtualCamera)
-                            .padding(horizontal = 10.dp, vertical = 7.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "Phone Cam",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = StudioSecondary
-                        )
-                    }
-                }
-
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(StudioSurfaceVariant)
-                        .border(
-                            1.dp,
-                            if (ptpEndpointLabel != null && isPtpConnected) StudioPrimary.copy(alpha = 0.7f) else StudioBorder,
-                            RoundedCornerShape(8.dp)
-                        )
-                        .clickable { isConnectingWifiPtp = true }
-                        .padding(horizontal = 10.dp, vertical = 7.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = if (ptpEndpointLabel != null && isPtpConnected) "Wi-Fi: $ptpEndpointLabel" else "Wi-Fi PTP",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (ptpEndpointLabel != null && isPtpConnected) StudioPrimary else StudioTextSecondary
+                    ExpressivePillChip(
+                        label = "Phone Cam",
+                        containerColor = semantic.successContainer,
+                        contentColor = semantic.onSuccessContainer,
+                        onClick = onOpenVirtualCamera
                     )
                 }
+
+                ExpressivePillChip(
+                    label = if (ptpEndpointLabel != null && isPtpConnected) "Wi-Fi: $ptpEndpointLabel" else "Wi-Fi PTP",
+                    containerColor = if (ptpEndpointLabel != null && isPtpConnected) {
+                        colorScheme.primaryContainer
+                    } else {
+                        colorScheme.surfaceContainerHigh
+                    },
+                    contentColor = if (ptpEndpointLabel != null && isPtpConnected) {
+                        colorScheme.onPrimaryContainer
+                    } else {
+                        colorScheme.onSurfaceVariant
+                    },
+                    onClick = { isConnectingWifiPtp = true }
+                )
 
                 LiveViewToggleChip(
                     isActive = isLiveViewActive,
@@ -375,37 +339,27 @@ fun TetheringTopBar(
                 )
 
                 if (isPtpConnected) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(StudioWarning.copy(alpha = 0.16f))
-                            .border(1.dp, StudioWarning.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
-                            .clickable(onClick = onTriggerShutter)
-                            .padding(horizontal = 10.dp, vertical = 7.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "SHUTTER",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = StudioWarning
-                        )
-                    }
+                    ExpressivePillChip(
+                        label = "SHUTTER",
+                        containerColor = semantic.warningContainer,
+                        contentColor = semantic.onWarningContainer,
+                        onClick = onTriggerShutter
+                    )
                 }
 
                 FilledTonalButton(
                     onClick = onSimulateIncomingPhoto,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = CircleShape,
                     colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = StudioPrimary.copy(alpha = 0.16f),
-                        contentColor = StudioPrimary
+                        containerColor = colorScheme.primaryContainer,
+                        contentColor = colorScheme.onPrimaryContainer
                     ),
                     modifier = Modifier.height(34.dp)
                 ) {
                     Text(
-                        text = "+ Simulate FTP Shot",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold
+                        text = "+ Simulate FTP",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
                     )
                 }
 
@@ -418,8 +372,206 @@ fun TetheringTopBar(
                     isVisible = isExifOverlayVisible,
                     onClick = onToggleExifOverlay
                 )
+
+                // Expressive Theme & Color Harmony Menu
+                Box {
+                    val themeLabel = when (themeMode) {
+                        ThemeMode.SYSTEM -> "AUTO"
+                        ThemeMode.LIGHT -> "LIGHT"
+                        ThemeMode.DARK -> "DARK"
+                    }
+                    val themeIcon = when (themeMode) {
+                        ThemeMode.SYSTEM -> "◐"
+                        ThemeMode.LIGHT -> "☀"
+                        ThemeMode.DARK -> "☾"
+                    }
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(colorScheme.secondaryContainer)
+                            .clickable { isAppearanceMenuOpen = true }
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Text(
+                            text = themeIcon,
+                            fontSize = 12.sp,
+                            color = colorScheme.onSecondaryContainer
+                        )
+                        Text(
+                            text = themeLabel,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colorScheme.onSecondaryContainer
+                        )
+                    }
+
+                    DropdownMenu(
+                        expanded = isAppearanceMenuOpen,
+                        onDismissRequest = { isAppearanceMenuOpen = false },
+                        shape = RoundedCornerShape(20.dp),
+                        containerColor = colorScheme.surfaceContainerHigh
+                    ) {
+                        Text(
+                            text = "APPEARANCE",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp,
+                            color = colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        )
+                        ThemeModeOptionItem(
+                            icon = "◐",
+                            title = "System (Auto)",
+                            subtitle = "Follow OS Dark / Light",
+                            selected = themeMode == ThemeMode.SYSTEM,
+                            onClick = {
+                                onSetThemeMode(ThemeMode.SYSTEM)
+                                isAppearanceMenuOpen = false
+                            }
+                        )
+                        ThemeModeOptionItem(
+                            icon = "☀",
+                            title = "Light Mode",
+                            subtitle = "Bright studio surface",
+                            selected = themeMode == ThemeMode.LIGHT,
+                            onClick = {
+                                onSetThemeMode(ThemeMode.LIGHT)
+                                isAppearanceMenuOpen = false
+                            }
+                        )
+                        ThemeModeOptionItem(
+                            icon = "☾",
+                            title = "Dark Mode",
+                            subtitle = "Low-glare darkroom",
+                            selected = themeMode == ThemeMode.DARK,
+                            onClick = {
+                                onSetThemeMode(ThemeMode.DARK)
+                                isAppearanceMenuOpen = false
+                            }
+                        )
+
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 6.dp),
+                            color = colorScheme.outlineVariant
+                        )
+
+                        DropdownMenuItem(
+                            text = {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Color Harmony",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = if (isPlatformDynamicColorSupported) {
+                                                "Android Dynamic Color + Harmony"
+                                            } else {
+                                                "Harmonize status accents"
+                                            },
+                                            fontSize = 11.sp,
+                                            color = colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Switch(
+                                        checked = isDynamicColorEnabled,
+                                        onCheckedChange = { onToggleDynamicColor() }
+                                    )
+                                }
+                            },
+                            onClick = onToggleDynamicColor
+                        )
+                    }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun ThemeModeOptionItem(
+    icon: String,
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    DropdownMenuItem(
+        modifier = Modifier
+            .padding(horizontal = 8.dp, vertical = 2.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (selected) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh),
+        text = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = icon,
+                    fontSize = 14.sp,
+                    color = if (selected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        fontSize = 13.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (selected) colorScheme.onPrimaryContainer else colorScheme.onSurface
+                    )
+                    Text(
+                        text = subtitle,
+                        fontSize = 11.sp,
+                        color = if (selected) {
+                            colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                        } else {
+                            colorScheme.onSurfaceVariant
+                        }
+                    )
+                }
+                if (selected) {
+                    Text(
+                        text = "✓",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colorScheme.onPrimaryContainer
+                    )
+                }
+            }
+        },
+        onClick = onClick
+    )
+}
+
+@Composable
+private fun ExpressivePillChip(
+    label: String,
+    containerColor: androidx.compose.ui.graphics.Color,
+    contentColor: androidx.compose.ui.graphics.Color,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(containerColor)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = contentColor
+        )
     }
 }
 
@@ -428,17 +580,19 @@ private fun PtpStatusChip(
     isConnected: Boolean,
     onClick: () -> Unit
 ) {
-    val dotColor = if (isConnected) StudioSecondary else StudioTextSecondary
-    val borderColor = if (isConnected) StudioSecondary.copy(alpha = 0.5f) else StudioBorder
+    val colorScheme = MaterialTheme.colorScheme
+    val semantic = AirTetherThemeTokens.semanticColors
+    val dotColor = if (isConnected) semantic.success else colorScheme.onSurfaceVariant
+    val containerColor = if (isConnected) semantic.successContainer else colorScheme.surfaceContainerHigh
+    val textColor = if (isConnected) semantic.onSuccessContainer else colorScheme.onSurface
     val label = if (isConnected) "PTP: ON" else "PTP: OFF"
 
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(StudioSurfaceVariant)
-            .border(1.dp, borderColor, RoundedCornerShape(50))
+            .clip(CircleShape)
+            .background(containerColor)
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
@@ -451,9 +605,9 @@ private fun PtpStatusChip(
         Text(
             text = label,
             fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Bold,
             fontFamily = FontFamily.Monospace,
-            color = StudioTextPrimary
+            color = textColor
         )
     }
 }
@@ -463,17 +617,18 @@ private fun LiveViewToggleChip(
     isActive: Boolean,
     onClick: () -> Unit
 ) {
-    val containerColor = if (isActive) StudioDanger.copy(alpha = 0.18f) else StudioSurfaceVariant
-    val borderColor = if (isActive) StudioDanger.copy(alpha = 0.65f) else StudioBorder
-    val contentColor = if (isActive) StudioDanger else StudioTextSecondary
+    val colorScheme = MaterialTheme.colorScheme
+    val semantic = AirTetherThemeTokens.semanticColors
+    val containerColor = if (isActive) semantic.dangerContainer else colorScheme.surfaceContainerHigh
+    val contentColor = if (isActive) semantic.onDangerContainer else colorScheme.onSurfaceVariant
+    val dotColor = if (isActive) semantic.danger else colorScheme.onSurfaceVariant
 
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(CircleShape)
             .background(containerColor)
-            .border(1.dp, borderColor, RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 7.dp),
+            .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
@@ -481,7 +636,7 @@ private fun LiveViewToggleChip(
             modifier = Modifier
                 .size(7.dp)
                 .clip(CircleShape)
-                .background(contentColor)
+                .background(dotColor)
         )
         Text(
             text = if (isActive) "LIVE VIEW: ON" else "LIVE VIEW",
@@ -497,34 +652,39 @@ private fun FtpServerStatusBadge(
     serverStatus: ServerStatus,
     onClick: () -> Unit
 ) {
-    val (dotColor, statusLabel, borderColor) = when (serverStatus) {
-        is ServerStatus.Running -> Triple(
-            StudioSecondary,
-            "FTP LISTEN • ${serverStatus.ipAddress}:${serverStatus.port}",
-            StudioSecondary.copy(alpha = 0.45f)
+    val colorScheme = MaterialTheme.colorScheme
+    val semantic = AirTetherThemeTokens.semanticColors
+    val (dotColor, statusLabel, containerColor, textColor) = when (serverStatus) {
+        is ServerStatus.Running -> Quadruple(
+            semantic.success,
+            "FTP • ${serverStatus.ipAddress}:${serverStatus.port}",
+            semantic.successContainer,
+            semantic.onSuccessContainer
         )
-        ServerStatus.Starting -> Triple(
-            StudioWarning,
+        ServerStatus.Starting -> Quadruple(
+            semantic.warning,
             "FTP STARTING...",
-            StudioWarning.copy(alpha = 0.45f)
+            semantic.warningContainer,
+            semantic.onWarningContainer
         )
-        ServerStatus.Stopped -> Triple(
-            StudioTextSecondary,
-            "FTP STOPPED (TAP TO START)",
-            StudioBorder
+        ServerStatus.Stopped -> Quadruple(
+            colorScheme.onSurfaceVariant,
+            "FTP STOPPED",
+            colorScheme.surfaceContainerHigh,
+            colorScheme.onSurfaceVariant
         )
-        is ServerStatus.Error -> Triple(
-            StudioDanger,
+        is ServerStatus.Error -> Quadruple(
+            semantic.danger,
             "FTP ERROR • ${serverStatus.message}",
-            StudioDanger.copy(alpha = 0.5f)
+            semantic.dangerContainer,
+            semantic.onDangerContainer
         )
     }
 
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(StudioSurfaceVariant)
-            .border(1.dp, borderColor, RoundedCornerShape(50))
+            .clip(CircleShape)
+            .background(containerColor)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -541,7 +701,7 @@ private fun FtpServerStatusBadge(
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
             fontFamily = FontFamily.Monospace,
-            color = StudioTextPrimary
+            color = textColor
         )
     }
 }
@@ -551,24 +711,16 @@ private fun LiveFollowToggleChip(
     isLiveFollowEnabled: Boolean,
     onClick: () -> Unit
 ) {
-    val containerColor = if (isLiveFollowEnabled) {
-        StudioSecondary.copy(alpha = 0.18f)
-    } else {
-        StudioWarning.copy(alpha = 0.15f)
-    }
-    val borderColor = if (isLiveFollowEnabled) {
-        StudioSecondary.copy(alpha = 0.6f)
-    } else {
-        StudioWarning.copy(alpha = 0.5f)
-    }
-    val contentColor = if (isLiveFollowEnabled) StudioSecondary else StudioWarning
-    val label = if (isLiveFollowEnabled) "LIVE FOLLOW: ON" else "LIVE FOLLOW: PAUSED"
+    val semantic = AirTetherThemeTokens.semanticColors
+    val containerColor = if (isLiveFollowEnabled) semantic.successContainer else semantic.warningContainer
+    val contentColor = if (isLiveFollowEnabled) semantic.onSuccessContainer else semantic.onWarningContainer
+    val dotColor = if (isLiveFollowEnabled) semantic.success else semantic.warning
+    val label = if (isLiveFollowEnabled) "FOLLOW: ON" else "FOLLOW: PAUSED"
 
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(CircleShape)
             .background(containerColor)
-            .border(1.dp, borderColor, RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -578,7 +730,7 @@ private fun LiveFollowToggleChip(
             modifier = Modifier
                 .size(7.dp)
                 .clip(CircleShape)
-                .background(contentColor)
+                .background(dotColor)
         )
         Text(
             text = label,
@@ -594,28 +746,30 @@ private fun ExifToggleChip(
     isVisible: Boolean,
     onClick: () -> Unit
 ) {
-    val containerColor = if (isVisible) {
-        StudioPrimary.copy(alpha = 0.18f)
-    } else {
-        StudioSurfaceVariant
-    }
-    val borderColor = if (isVisible) StudioPrimary.copy(alpha = 0.6f) else StudioBorder
-    val textColor = if (isVisible) StudioPrimary else StudioTextSecondary
+    val colorScheme = MaterialTheme.colorScheme
+    val containerColor = if (isVisible) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh
+    val textColor = if (isVisible) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant
 
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(CircleShape)
             .background(containerColor)
-            .border(1.dp, borderColor, RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 7.dp),
+            .padding(horizontal = 12.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = if (isVisible) "EXIF HUD: ON" else "EXIF HUD: OFF",
+            text = if (isVisible) "EXIF: ON" else "EXIF: OFF",
             fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Bold,
             color = textColor
         )
     }
 }
+
+private data class Quadruple<A, B, C, D>(
+    val first: A,
+    val second: B,
+    val third: C,
+    val fourth: D
+)
