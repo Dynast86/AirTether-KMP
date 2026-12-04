@@ -72,7 +72,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -144,16 +147,27 @@ fun ProfileAvatarBadge(
                     ?.uppercaseChar()
                     ?.toString()
                     ?: "AT"
+                val monogramSize = (size.value * 0.34f).sp
                 Text(
                     text = initial,
-                    fontSize = (size.value * 0.34f).sp,
-                    fontWeight = FontWeight.Bold,
-                    color = colorScheme.onPrimaryContainer
+                    style = TextStyle(
+                        fontSize = monogramSize,
+                        lineHeight = monogramSize,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        lineHeightStyle = LineHeightStyle(
+                            alignment = LineHeightStyle.Alignment.Center,
+                            trim = LineHeightStyle.Trim.Both
+                        )
+                    ),
+                    color = colorScheme.onPrimaryContainer,
+                    maxLines = 1
                 )
             }
         }
 
         if (showSettingsDot) {
+            val gearSize = (size.value * 0.22f).sp
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
@@ -165,8 +179,17 @@ fun ProfileAvatarBadge(
             ) {
                 Text(
                     text = "⚙",
-                    fontSize = (size.value * 0.22f).sp,
-                    color = colorScheme.onSurface
+                    style = TextStyle(
+                        fontSize = gearSize,
+                        lineHeight = gearSize,
+                        textAlign = TextAlign.Center,
+                        lineHeightStyle = LineHeightStyle(
+                            alignment = LineHeightStyle.Alignment.Center,
+                            trim = LineHeightStyle.Trim.Both
+                        )
+                    ),
+                    color = colorScheme.onSurface,
+                    maxLines = 1
                 )
             }
         }
