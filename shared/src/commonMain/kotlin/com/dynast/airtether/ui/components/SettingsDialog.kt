@@ -23,7 +23,13 @@ import airtether_kmp.shared.generated.resources.theme_color_harmony_subtitle_def
 import airtether_kmp.shared.generated.resources.theme_color_harmony_title
 import airtether_kmp.shared.generated.resources.theme_dark_short
 import airtether_kmp.shared.generated.resources.theme_light_short
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -46,11 +52,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -63,6 +71,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -223,6 +232,20 @@ fun AirTetherSettingsDialog(
                     .fillMaxWidth()
             }
 
+            val scrollState = rememberScrollState()
+            val collapseThresholdPx = with(LocalDensity.current) { 56.dp.roundToPx() }
+            val isScrolledPastProfile by remember {
+                derivedStateOf { scrollState.value > collapseThresholdPx }
+            }
+            val stickyHeaderBg by animateColorAsState(
+                targetValue = if (isScrolledPastProfile) {
+                    colorScheme.surfaceContainerHigh
+                } else {
+                    colorScheme.surfaceContainer
+                },
+                animationSpec = tween(durationMillis = 180)
+            )
+
             Surface(
                 shape = RoundedCornerShape(28.dp),
                 color = colorScheme.surfaceContainer,
@@ -235,19 +258,49 @@ fun AirTetherSettingsDialog(
                     onClick = {} // Consume taps inside popover
                 )
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    // Top-right Close (✕) row matching Google account popover
-                    Box(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    // Sticky Top Header: pinned ✕ close button + slide-up & fade-in mini profile on scroll
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .background(stickyHeaderBg)
+                            .padding(horizontal = 14.dp)
+                    ) {
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = isScrolledPastProfile,
+                            enter = fadeIn(tween(180)) + slideInVertically(tween(200)) { it / 2 },
+                            exit = fadeOut(tween(140)) + slideOutVertically(tween(160)) { it / 2 },
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(horizontal = 36.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                ProfileAvatarBadge(
+                                    userProfile = userProfile,
+                                    size = 28.dp,
+                                    showSettingsDot = false
+                                )
+                                Text(
+                                    text = userProfile.email
+                                        ?: userProfile.displayName
+                                        ?: stringResource(Res.string.settings_guest_name),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
                         Box(
                             modifier = Modifier
                                 .align(Alignment.CenterEnd)
-                                .size(30.dp)
+                                .size(32.dp)
                                 .clip(CircleShape)
                                 .clickable(onClick = onDismiss),
                             contentAlignment = Alignment.Center
@@ -259,7 +312,27 @@ fun AirTetherSettingsDialog(
                                 color = colorScheme.onSurfaceVariant
                             )
                         }
+
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = isScrolledPastProfile,
+                            enter = fadeIn(tween(160)),
+                            exit = fadeOut(tween(120)),
+                            modifier = Modifier.align(Alignment.BottomCenter)
+                        ) {
+                            HorizontalDivider(
+                                color = colorScheme.outlineVariant.copy(alpha = 0.65f)
+                            )
+                        }
                     }
+
+                    // Scrollable Body starting right below the sticky header
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(scrollState)
+                            .padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
 
                     // Card 1: Profile Card (Google-style avatar + name + email + badge)
                     Surface(
@@ -511,6 +584,7 @@ fun AirTetherSettingsDialog(
                                 )
                             }
                         }
+                    }
                     }
                 }
             }
