@@ -329,8 +329,8 @@ fun AirTetherSettingsDialog(
                                     showSettingsDot = false
                                 )
                                 Text(
-                                    text = userProfile.email
-                                        ?: userProfile.displayName
+                                    text = userProfile.displayName
+                                        ?: userProfile.email
                                         ?: stringResource(Res.string.settings_guest_name),
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.SemiBold,
