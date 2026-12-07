@@ -2,7 +2,6 @@ package com.dynast.airtether.core.googledrive.api
 
 import com.dynast.airtether.core.googledrive.auth.createDefaultHttpClient
 import io.ktor.client.HttpClient
-import io.ktor.client.plugins.onUpload
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
@@ -128,7 +127,6 @@ class GoogleDriveClient(
         var offset = 0
         var lastResponseBody = ""
         while (offset < totalSize) {
-            val chunkOffset = offset
             val endExclusive = minOf(offset + effectiveChunkSize, totalSize)
             val chunk = bytes.copyOfRange(offset, endExclusive)
             val lastByteIndex = endExclusive - 1
@@ -138,18 +136,13 @@ class GoogleDriveClient(
             val chunkResponse = httpClient.put(uploadSessionUri) {
                 header("Content-Range", contentRange)
                 setBody(ByteArrayContent(chunk, ContentType.parse(mimeType)))
-                onUpload { bytesSentTotal, _ ->
-                    val sentOverall = (chunkOffset.toLong() + bytesSentTotal).coerceAtMost(totalSize.toLong())
-                    val progress = (sentOverall.toFloat() / totalSize.toFloat()).coerceIn(0.05f, 0.99f)
-                    onProgress(progress)
-                }
             }
             val code = chunkResponse.status.value
             println("[GoogleDrive] PUT chunk '$fileName' response: HTTP $code")
             if (code == 308) {
                 // Resume Incomplete — chunk accepted, continue with next chunk
                 offset = endExclusive
-                onProgress((offset.toFloat() / totalSize.toFloat()).coerceIn(0f, 0.99f))
+                onProgress((offset.toFloat() / totalSize.toFloat()).coerceIn(0.05f, 0.99f))
             } else if (chunkResponse.status.isSuccess()) {
                 offset = endExclusive
                 lastResponseBody = chunkResponse.bodyAsText()
@@ -248,7 +241,7 @@ class GoogleDriveClient(
 
         // Google Drive resumable upload chunks must be multiples of 256 KiB.
         const val MIN_RESUMABLE_CHUNK_BYTES = 256 * 1024
-        const val DEFAULT_CHUNK_SIZE_BYTES = 4 * 1024 * 1024 // 4 MiB chunks for RAW files
+        const val DEFAULT_CHUNK_SIZE_BYTES = 512 * 1024 // 512 KiB chunks for reliable resumable progress
 
         fun mimeTypeForFileName(fileName: String): String {
             return when (fileName.substringAfterLast('.', "").uppercase()) {
