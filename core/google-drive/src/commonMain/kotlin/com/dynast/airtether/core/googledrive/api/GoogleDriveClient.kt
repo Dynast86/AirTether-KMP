@@ -36,6 +36,7 @@ class GoogleDriveClient(
     private val httpClient: HttpClient = createDefaultHttpClient(),
     private val rootFolderName: String = DEFAULT_ROOT_FOLDER_NAME,
     private val chunkSizeBytes: Int = DEFAULT_CHUNK_SIZE_BYTES,
+    private val multipartThresholdBytes: Int = DEFAULT_MULTIPART_THRESHOLD_BYTES,
 ) {
     private val json = Json {
         ignoreUnknownKeys = true
@@ -84,7 +85,6 @@ class GoogleDriveClient(
         val folderId = ensureSessionFolder(sessionName).getOrThrow()
         val accessToken = accessTokenProvider().getOrThrow()
 
-        // 1. Initiate resumable upload session
         val metadataJson = json.encodeToString(
             CreateFileMetadataRequest(
                 name = fileName,
@@ -92,6 +92,22 @@ class GoogleDriveClient(
                 mimeType = mimeType,
             )
         )
+
+        // For files <= 5 MiB (e.g. JPGs), use single-request POST uploadType=multipart
+        // to avoid HTTP PUT/308 interference on restricted corporate networks.
+        if (bytes.size <= multipartThresholdBytes) {
+            return@runCatching uploadMultipart(
+                accessToken = accessToken,
+                folderId = folderId,
+                fileName = fileName,
+                metadataJson = metadataJson,
+                bytes = bytes,
+                mimeType = mimeType,
+                onProgress = onProgress,
+            )
+        }
+
+        // 1. Initiate resumable upload session (for large RAW files > 5 MiB)
         println("[GoogleDrive] Initiating resumable upload session for '$fileName' (folderId=$folderId)...")
         val initResponse = httpClient.post(DRIVE_UPLOAD_ENDPOINT) {
             parameter("uploadType", "resumable")
@@ -154,6 +170,55 @@ class GoogleDriveClient(
 
         val created = json.decodeFromString<DriveFileDto>(lastResponseBody)
         DriveUploadedFile(
+            id = created.id,
+            name = created.name,
+            folderId = folderId,
+        )
+    }
+
+    private suspend fun uploadMultipart(
+        accessToken: String,
+        folderId: String,
+        fileName: String,
+        metadataJson: String,
+        bytes: ByteArray,
+        mimeType: String,
+        onProgress: (Float) -> Unit,
+    ): DriveUploadedFile {
+        val boundary = "airtether_drive_boundary_7f9a3c"
+        val prefix = buildString {
+            append("--$boundary\r\n")
+            append("Content-Type: application/json; charset=UTF-8\r\n\r\n")
+            append(metadataJson)
+            append("\r\n--$boundary\r\n")
+            append("Content-Type: $mimeType\r\n\r\n")
+        }.encodeToByteArray()
+        val suffix = "\r\n--$boundary--\r\n".encodeToByteArray()
+
+        val body = ByteArray(prefix.size + bytes.size + suffix.size)
+        prefix.copyInto(body, destinationOffset = 0)
+        bytes.copyInto(body, destinationOffset = prefix.size)
+        suffix.copyInto(body, destinationOffset = prefix.size + bytes.size)
+
+        onProgress(0.10f)
+        println("[GoogleDrive] POST multipart upload '$fileName' (${bytes.size} bytes, body=${body.size} bytes, folderId=$folderId)...")
+        val response = httpClient.post(DRIVE_UPLOAD_ENDPOINT) {
+            parameter("uploadType", "multipart")
+            header(HttpHeaders.Authorization, "Bearer $accessToken")
+            setBody(
+                ByteArrayContent(
+                    bytes = body,
+                    contentType = ContentType.parse("multipart/related; boundary=$boundary"),
+                )
+            )
+        }
+        println("[GoogleDrive] POST multipart '$fileName' response: HTTP ${response.status.value}")
+        if (!response.status.isSuccess()) {
+            error("Drive multipart upload failed (${response.status.value}): ${response.bodyAsText()}")
+        }
+        onProgress(1f)
+        val created = json.decodeFromString<DriveFileDto>(response.bodyAsText())
+        return DriveUploadedFile(
             id = created.id,
             name = created.name,
             folderId = folderId,
@@ -242,6 +307,7 @@ class GoogleDriveClient(
         // Google Drive resumable upload chunks must be multiples of 256 KiB.
         const val MIN_RESUMABLE_CHUNK_BYTES = 256 * 1024
         const val DEFAULT_CHUNK_SIZE_BYTES = 512 * 1024 // 512 KiB chunks for reliable resumable progress
+        const val DEFAULT_MULTIPART_THRESHOLD_BYTES = 5 * 1024 * 1024 // Google Drive API v3 multipart limit (5 MiB)
 
         fun mimeTypeForFileName(fileName: String): String {
             return when (fileName.substringAfterLast('.', "").uppercase()) {

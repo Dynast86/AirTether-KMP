@@ -31,6 +31,7 @@ internal actual fun createDefaultHttpClient(): HttpClient = HttpClient(OkHttp) {
             connectTimeout(20, TimeUnit.SECONDS)
             readTimeout(45, TimeUnit.SECONDS)
             writeTimeout(45, TimeUnit.SECONDS)
+            callTimeout(60, TimeUnit.SECONDS)
             retryOnConnectionFailure(true)
         }
     }

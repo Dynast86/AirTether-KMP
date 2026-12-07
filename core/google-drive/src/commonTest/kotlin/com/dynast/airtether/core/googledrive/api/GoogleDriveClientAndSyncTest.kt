@@ -85,6 +85,7 @@ class GoogleDriveClientAndSyncTest {
             accessTokenProvider = { Result.success("valid-token") },
             httpClient = HttpClient(mockEngine),
             chunkSizeBytes = GoogleDriveClient.MIN_RESUMABLE_CHUNK_BYTES,
+            multipartThresholdBytes = 0,
         )
 
         val progressEvents = mutableListOf<Float>()
@@ -105,8 +106,8 @@ class GoogleDriveClientAndSyncTest {
     }
 
     @Test
-    fun syncManagerRespectsAutoUploadToggleAndUploadsOnIngest() = runTest {
-        val uploadSessionUrl = "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=sync1"
+    fun uploadsSmallJpgViaMultipartPostWithoutPut() = runTest {
+        var multipartPostCalls = 0
         val mockEngine = MockEngine { request ->
             val url = request.url.toString()
             when {
@@ -117,14 +118,50 @@ class GoogleDriveClientAndSyncTest {
                         headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
                     )
                 }
-                url.startsWith(GoogleDriveClient.DRIVE_UPLOAD_ENDPOINT) && request.method == HttpMethod.Post -> {
+                url.startsWith(GoogleDriveClient.DRIVE_UPLOAD_ENDPOINT) &&
+                    url.contains("uploadType=multipart") &&
+                    request.method == HttpMethod.Post -> {
+                    multipartPostCalls++
                     respond(
-                        content = "",
+                        content = """{"id":"drive-jpg-1","name":"20240522_192146.jpg"}""",
                         status = HttpStatusCode.OK,
-                        headers = headersOf(HttpHeaders.Location, uploadSessionUrl),
+                        headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
                     )
                 }
-                url == uploadSessionUrl && request.method == HttpMethod.Put -> {
+                else -> error("Unexpected request: ${request.method} $url")
+            }
+        }
+
+        val client = GoogleDriveClient(
+            accessTokenProvider = { Result.success("valid-token") },
+            httpClient = HttpClient(mockEngine),
+        )
+
+        val uploaded = client.uploadFile(
+            sessionName = "Studio_Portrait_S01",
+            fileName = "20240522_192146.jpg",
+            bytes = ByteArray(1024) { 0x11 },
+        ).getOrThrow()
+
+        assertEquals("drive-jpg-1", uploaded.id)
+        assertEquals(1, multipartPostCalls)
+    }
+
+    @Test
+    fun syncManagerRespectsAutoUploadToggleAndUploadsOnIngest() = runTest {
+        val mockEngine = MockEngine { request ->
+            val url = request.url.toString()
+            when {
+                url.startsWith(GoogleDriveClient.DRIVE_FILES_ENDPOINT) && request.method == HttpMethod.Get -> {
+                    respond(
+                        content = """{"files":[{"id":"existing-folder","name":"AirTether"}]}""",
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                    )
+                }
+                url.startsWith(GoogleDriveClient.DRIVE_UPLOAD_ENDPOINT) &&
+                    url.contains("uploadType=multipart") &&
+                    request.method == HttpMethod.Post -> {
                     respond(
                         content = """{"id":"uploaded-raw-1","name":"_DSC2001.ARW"}""",
                         status = HttpStatusCode.OK,
