@@ -20,8 +20,17 @@
   - Nikon 바디 실기기 연결 후 `AndroidUsbPtpMonitor` 권한 획득, `UsbPtpTransport` 세션 수립, `GetEvent` 폴링(350ms), 신규 촬영 이미지 수신, LiveView 프레임 레이트 및 원격 셔터 동작 검증.
 - [ ] **FTP (Port 2121/2122) 실기기 전송 안정성 검증** *(실기기 추후 진행)*
   - 대용량 RAW(50MB+) 연속 촬영 시 전송 안정성, 실패 재시도, Android `AirTetherFtpService` 백그라운드 유지 검증.
+- [x] **Google Drive OAuth 2.0 + PKCE (`:core:google-drive`) 및 Desktop 로그인 검증**
+  - `drive.file` 스코프 기반 `AirTether/<세션명>` 폴더 자동 생성 및 대용량 RAW Resumable 청크 업로드 구현 (`client_secret_*.json` 자동 인식, `SettingsDialog` 연동 완료).
+- [ ] **Android Google OAuth 클라이언트 ID 발급 및 실기기 검증** *(맥미니 로컬 개발 환경에서 진행)*
+  - 맥미니에서 `./gradlew :androidApp:signingReport` 실행 → `Variant: debug`의 **SHA-1 인증서 지문** 복사.
+  - Google Cloud Console(`Google Auth Platform → 클라이언트 → + 클라이언트 만들기`)에서 유형 **Android** 선택, 패키지 이름 `com.dynast.airtether` + SHA-1 등록.
+  - 생성된 Android 클라이언트 상세 → 고급 설정에서 **`맞춤 URI 스킴 사용(Enable custom URI scheme)`** 반드시 체크 (`com.dynast.airtether:/oauth2redirect` 콜백 수신용).
+  - 맥미니 프로젝트 루트 `local.properties`에 `GOOGLE_OAUTH_ANDROID_CLIENT_ID=<발급된_ID>` 추가 후 Android 실기기에서 Custom Tabs 로그인 및 RAW 업로드 검증.
+  - *(추후 Play Store 릴리즈 시 Release 키스토어 / Play 앱 서명 SHA-1으로 Android OAuth 클라이언트 1개 추가 등록 및 OAuth 동의 화면 프로덕션 게시/인증 진행)*
 - [ ] **iOS 실기기 검증** *(실기기 추후 진행)*
   - Xcode 빌드 후 `IosNetworkIpBridge`(Wi-Fi IPv4 조회), `IosPhotoLibraryBridge`(`PHPhotoLibrary` 저장), FTP 수신 및 백그라운드/화면 잠금 정책 검증.
+  - Google Cloud Console에서 iOS OAuth 클라이언트 ID 발급 후 `iosApp/Configuration/Config.xcconfig`의 `GOOGLE_OAUTH_IOS_CLIENT_ID` 입력 및 `ASWebAuthenticationSession` 로그인 검증.
 
 ---
 

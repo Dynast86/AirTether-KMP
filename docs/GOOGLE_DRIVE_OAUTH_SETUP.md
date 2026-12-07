@@ -32,12 +32,7 @@ AirTether는 `:core:google-drive` 모듈에서 **표준 OAuth 2.0 + PKCE**와 **
 
 ### B. Desktop (JVM)
 - 유형: **데스크톱 앱(Desktop app)**
-- **방법 1 (가장 간단)**: Google Cloud Console에서 받은 `client_secret_*.json` 파일을 **프로젝트 루트**(또는 `~/.airtether/`)에 그대로 복사해 두면 자동으로 인식합니다. *(이미 `.gitignore`에 포함되어 있어 Git에 올라가지 않습니다.)*
-- **방법 2 (`local.properties` 또는 환경 변수)**:
-  ```properties
-  GOOGLE_OAUTH_DESKTOP_CLIENT_ID=여기에_데스크톱_클라이언트_ID.apps.googleusercontent.com
-  GOOGLE_OAUTH_DESKTOP_CLIENT_SECRET=여기에_데스크톱_클라이언트_시크릿
-  ```
+- Google Cloud Console에서 다운로드한 `client_secret_*.json` 파일을 **프로젝트 루트**(또는 `~/.airtether/`)에 그대로 복사해 두면 자동으로 인식합니다. *(이미 `.gitignore`에 포함되어 있어 Git에 올라가지 않습니다. `local.properties`에 별도 입력할 필요 없음)*
 - 리다이렉트 URI: 실행 시 `http://127.0.0.1:<랜덤포트>/callback` 루프백을 자동 바인딩합니다.
 
 ### C. iOS
