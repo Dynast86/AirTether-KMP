@@ -187,6 +187,50 @@ class TetheringViewModelTest {
         viewModel.onIntent(TetheringIntent.TogglePtpSession)
         assertFalse(viewModel.uiState.value.isPtpConnected)
     }
+
+    @Test
+    fun googleDriveSettingsToggleUpdatesUiState() {
+        val authManager = com.dynast.airtether.core.googledrive.auth.GoogleDriveAuthManager(
+            configProvider = {
+                com.dynast.airtether.core.googledrive.config.GoogleOAuthConfig(
+                    clientId = "test-client.apps.googleusercontent.com",
+                    redirectUri = com.dynast.airtether.core.googledrive.config.GoogleOAuthConfig.DEFAULT_DESKTOP_REDIRECT_URI,
+                )
+            },
+            browserLauncher = object : com.dynast.airtether.core.googledrive.auth.GoogleAuthBrowserLauncher {
+                override suspend fun launchAndAwaitCallback(
+                    authUrl: String,
+                    redirectUri: String,
+                    expectedState: String,
+                ) = com.dynast.airtether.core.googledrive.auth.OAuthCallbackResult.Cancelled
+            },
+            tokenStore = object : com.dynast.airtether.core.googledrive.auth.OAuthTokenStore {
+                override suspend fun load() = null
+                override suspend fun save(tokens: com.dynast.airtether.core.googledrive.auth.GoogleOAuthTokens) {}
+                override suspend fun clear() {}
+            },
+        )
+        val syncManager = com.dynast.airtether.core.googledrive.sync.GoogleDriveSyncManager(
+            authManager = authManager,
+            scope = CoroutineScope(Dispatchers.Unconfined),
+        )
+        val viewModel = TetheringViewModel(
+            autoSimulateInitialTransfer = false,
+            coroutineScope = CoroutineScope(Dispatchers.Unconfined),
+            googleDriveAuthManager = authManager,
+            googleDriveSyncManager = syncManager,
+        )
+
+        assertTrue(viewModel.uiState.value.isGoogleOAuthConfigured)
+        assertFalse(viewModel.uiState.value.driveSyncSettings.autoUploadEnabled)
+
+        viewModel.onIntent(TetheringIntent.ToggleDriveAutoUpload)
+        assertTrue(viewModel.uiState.value.driveSyncSettings.autoUploadEnabled)
+
+        viewModel.onIntent(TetheringIntent.UpdateDriveFormatFilter(includeRaw = true, includeJpg = false))
+        assertTrue(viewModel.uiState.value.driveSyncSettings.includeRaw)
+        assertFalse(viewModel.uiState.value.driveSyncSettings.includeJpg)
+    }
 }
 
 private class FakePtpSessionManager : com.dynast.airtether.domain.port.PtpSessionManager {

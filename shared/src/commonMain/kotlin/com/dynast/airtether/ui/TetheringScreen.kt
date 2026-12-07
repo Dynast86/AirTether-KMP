@@ -65,6 +65,12 @@ fun TetheringScreenContent(
             isLiveViewActive = uiState.isLiveViewActive,
             ptpEndpointLabel = uiState.ptpEndpointLabel,
             ptpErrorMessage = uiState.ptpErrorMessage,
+            googleAuthState = uiState.googleAuthState,
+            driveSyncSettings = uiState.driveSyncSettings,
+            driveUploadedCount = uiState.driveUploadedCount,
+            driveActiveUploadCount = uiState.driveActiveUploadCount,
+            isGoogleOAuthConfigured = uiState.isGoogleOAuthConfigured,
+            hasSelectedCompletedItem = uiState.selectedItem?.transferStatus is com.dynast.airtether.model.TransferStatus.Completed,
             onToggleLiveFollow = { onIntent(TetheringIntent.ToggleLiveFollow) },
             onToggleExifOverlay = { onIntent(TetheringIntent.ToggleExifOverlay) },
             onSimulateIncomingPhoto = { onIntent(TetheringIntent.SimulateIncomingPhoto) },
@@ -75,6 +81,20 @@ fun TetheringScreenContent(
             onToggleLiveView = { onIntent(TetheringIntent.ToggleLiveView) },
             onTriggerShutter = { onIntent(TetheringIntent.TriggerPtpShutter) },
             onConnectWifiPtp = { host, port -> onIntent(TetheringIntent.ConnectWifiPtp(host, port)) },
+            onSignInGoogleDrive = { onIntent(TetheringIntent.SignInGoogleDrive) },
+            onSignOutGoogleDrive = { onIntent(TetheringIntent.SignOutGoogleDrive) },
+            onToggleDriveAutoUpload = { onIntent(TetheringIntent.ToggleDriveAutoUpload) },
+            onUpdateDriveFormatFilter = { includeRaw, includeJpg ->
+                onIntent(TetheringIntent.UpdateDriveFormatFilter(includeRaw, includeJpg))
+            },
+            onUploadSelectedToDrive = {
+                uiState.selectedItem?.id?.let { itemId ->
+                    onIntent(TetheringIntent.UploadItemToDrive(itemId))
+                }
+            },
+            onUploadRatedToDrive = { minRating ->
+                onIntent(TetheringIntent.UploadRatedItemsToDrive(minRating))
+            },
             onOpenVirtualCamera = onOpenVirtualCamera
         )
 

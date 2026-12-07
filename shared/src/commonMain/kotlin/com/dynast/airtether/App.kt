@@ -27,6 +27,8 @@ fun App(
                 onConnectWifiPtp = { host, port ->
                     AirTetherRuntime.connectWifiPtp(host = host, port = port, autoStartLiveView = true)
                 },
+                googleDriveAuthManager = AirTetherRuntime.googleDriveAuthManager,
+                googleDriveSyncManager = AirTetherRuntime.googleDriveSyncManager,
             )
         }
         TetheringScreen(

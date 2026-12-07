@@ -2,6 +2,8 @@ package com.dynast.airtether.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.dynast.airtether.core.googledrive.auth.GoogleDriveAuthManager
+import com.dynast.airtether.core.googledrive.sync.GoogleDriveSyncManager
 import com.dynast.airtether.domain.port.CullingRepository
 import com.dynast.airtether.domain.port.IngestService
 import com.dynast.airtether.domain.port.PhotoStorage
@@ -45,6 +47,12 @@ sealed interface TetheringIntent {
     data object ToggleLiveView : TetheringIntent
     data object TriggerPtpShutter : TetheringIntent
     data class ConnectWifiPtp(val host: String, val port: Int = 15740) : TetheringIntent
+    data object SignInGoogleDrive : TetheringIntent
+    data object SignOutGoogleDrive : TetheringIntent
+    data object ToggleDriveAutoUpload : TetheringIntent
+    data class UpdateDriveFormatFilter(val includeRaw: Boolean, val includeJpg: Boolean) : TetheringIntent
+    data class UploadItemToDrive(val itemId: String) : TetheringIntent
+    data class UploadRatedItemsToDrive(val minRating: Int = 1) : TetheringIntent
 }
 
 /**
@@ -73,6 +81,8 @@ class TetheringViewModel(
     private val ptpSessionManager: PtpSessionManager? = null,
     private val ptpIngestionEvents: Flow<IngestionEvent>? = null,
     private val onConnectWifiPtp: (suspend (host: String, port: Int) -> Result<Unit>)? = null,
+    private val googleDriveAuthManager: GoogleDriveAuthManager? = null,
+    private val googleDriveSyncManager: GoogleDriveSyncManager? = null,
 ) : ViewModel() {
 
     private val scope: CoroutineScope = coroutineScope ?: runCatching {
@@ -95,6 +105,7 @@ class TetheringViewModel(
         observeIngestionPipeline()
         observeExternalIngestService()
         observePtpSession()
+        observeGoogleDrive()
         if (autoSimulateInitialTransfer) {
             simulateInitialActiveTransfer()
         }
@@ -133,7 +144,91 @@ class TetheringViewModel(
             TetheringIntent.ToggleLiveView -> handleToggleLiveView()
             TetheringIntent.TriggerPtpShutter -> handleTriggerPtpShutter()
             is TetheringIntent.ConnectWifiPtp -> handleConnectWifiPtp(intent.host, intent.port)
+            TetheringIntent.SignInGoogleDrive -> handleSignInGoogleDrive()
+            TetheringIntent.SignOutGoogleDrive -> handleSignOutGoogleDrive()
+            TetheringIntent.ToggleDriveAutoUpload -> handleToggleDriveAutoUpload()
+            is TetheringIntent.UpdateDriveFormatFilter -> {
+                googleDriveSyncManager?.updateFormatFilter(
+                    includeRaw = intent.includeRaw,
+                    includeJpg = intent.includeJpg,
+                )
+            }
+            is TetheringIntent.UploadItemToDrive -> handleUploadItemToDrive(intent.itemId)
+            is TetheringIntent.UploadRatedItemsToDrive -> handleUploadRatedItemsToDrive(intent.minRating)
         }
+    }
+
+    private fun observeGoogleDrive() {
+        val auth = googleDriveAuthManager
+        if (auth != null) {
+            _uiState.update { it.copy(isGoogleOAuthConfigured = auth.isConfigured) }
+            scope.launch { auth.restoreSession() }
+            scope.launch {
+                auth.authState.collect { authState ->
+                    _uiState.update { it.copy(googleAuthState = authState) }
+                }
+            }
+        }
+        val sync = googleDriveSyncManager ?: return
+        scope.launch {
+            sync.settings.collect { settings ->
+                _uiState.update { it.copy(driveSyncSettings = settings) }
+            }
+        }
+        scope.launch {
+            sync.uploadStatuses.collect { statuses ->
+                _uiState.update { it.copy(driveUploadStatuses = statuses) }
+            }
+        }
+    }
+
+    private fun handleSignInGoogleDrive() {
+        val auth = googleDriveAuthManager ?: return
+        scope.launch {
+            auth.signIn()
+        }
+    }
+
+    private fun handleSignOutGoogleDrive() {
+        val auth = googleDriveAuthManager ?: return
+        scope.launch {
+            auth.signOut()
+            googleDriveSyncManager?.clearStatuses()
+        }
+    }
+
+    private fun handleToggleDriveAutoUpload() {
+        val sync = googleDriveSyncManager ?: return
+        sync.setAutoUploadEnabled(!sync.settings.value.autoUploadEnabled)
+    }
+
+    private fun handleUploadItemToDrive(itemId: String) {
+        val sync = googleDriveSyncManager ?: return
+        val state = _uiState.value
+        val item = state.items.find { it.id == itemId } ?: return
+        if (item.transferStatus !is TransferStatus.Completed) return
+        sync.enqueueUpload(
+            itemId = item.id,
+            sessionName = state.sessionName,
+            fileName = item.fileName,
+            localUri = item.localUri,
+        )
+    }
+
+    private fun handleUploadRatedItemsToDrive(minRating: Int) {
+        val sync = googleDriveSyncManager ?: return
+        val state = _uiState.value
+        val threshold = minRating.coerceIn(1, 5)
+        state.items
+            .filter { it.transferStatus is TransferStatus.Completed && it.rating >= threshold }
+            .forEach { item ->
+                sync.enqueueUpload(
+                    itemId = item.id,
+                    sessionName = state.sessionName,
+                    fileName = item.fileName,
+                    localUri = item.localUri,
+                )
+            }
     }
 
     private fun handleConnectWifiPtp(host: String, port: Int) {
@@ -313,6 +408,13 @@ class TetheringViewModel(
                         completedItem?.let { item ->
                             scope.launch { cullingRepository?.upsertItem(item) }
                             extractPreviewAsync(item, event.localUri)
+                            googleDriveSyncManager?.onPhotoIngested(
+                                itemId = item.id,
+                                sessionName = _uiState.value.sessionName,
+                                fileName = item.fileName,
+                                localUri = event.localUri,
+                                isRaw = item.isRaw,
+                            )
                         }
                     }
 

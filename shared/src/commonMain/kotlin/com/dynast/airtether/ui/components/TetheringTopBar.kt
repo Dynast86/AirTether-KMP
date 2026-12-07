@@ -34,6 +34,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.dynast.airtether.core.googledrive.auth.GoogleAuthState
+import com.dynast.airtether.core.googledrive.sync.DriveSyncSettings
 import com.dynast.airtether.model.ServerStatus
 import com.dynast.airtether.ui.theme.StudioBorder
 import com.dynast.airtether.ui.theme.StudioDanger
@@ -57,6 +59,12 @@ fun TetheringTopBar(
     isLiveViewActive: Boolean,
     ptpEndpointLabel: String? = null,
     ptpErrorMessage: String? = null,
+    googleAuthState: GoogleAuthState = GoogleAuthState.SignedOut,
+    driveSyncSettings: DriveSyncSettings = DriveSyncSettings(),
+    driveUploadedCount: Int = 0,
+    driveActiveUploadCount: Int = 0,
+    isGoogleOAuthConfigured: Boolean = false,
+    hasSelectedCompletedItem: Boolean = false,
     onToggleLiveFollow: () -> Unit,
     onToggleExifOverlay: () -> Unit,
     onSimulateIncomingPhoto: () -> Unit,
@@ -67,14 +75,40 @@ fun TetheringTopBar(
     onToggleLiveView: () -> Unit,
     onTriggerShutter: () -> Unit,
     onConnectWifiPtp: (host: String, port: Int) -> Unit = { _, _ -> },
+    onSignInGoogleDrive: () -> Unit = {},
+    onSignOutGoogleDrive: () -> Unit = {},
+    onToggleDriveAutoUpload: () -> Unit = {},
+    onUpdateDriveFormatFilter: (includeRaw: Boolean, includeJpg: Boolean) -> Unit = { _, _ -> },
+    onUploadSelectedToDrive: () -> Unit = {},
+    onUploadRatedToDrive: (minRating: Int) -> Unit = {},
     onOpenVirtualCamera: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var isEditingSessionName by remember { mutableStateOf(false) }
     var draftSessionName by remember(sessionName) { mutableStateOf(sessionName) }
     var isConnectingWifiPtp by remember { mutableStateOf(false) }
+    var isDriveDialogOpen by remember { mutableStateOf(false) }
     var draftPtpHost by remember { mutableStateOf("192.168.0.") }
     var draftPtpPort by remember { mutableStateOf("15740") }
+
+    if (isDriveDialogOpen) {
+        GoogleDriveSyncDialog(
+            sessionName = sessionName,
+            googleAuthState = googleAuthState,
+            driveSyncSettings = driveSyncSettings,
+            driveUploadedCount = driveUploadedCount,
+            driveActiveUploadCount = driveActiveUploadCount,
+            isGoogleOAuthConfigured = isGoogleOAuthConfigured,
+            hasSelectedCompletedItem = hasSelectedCompletedItem,
+            onSignIn = onSignInGoogleDrive,
+            onSignOut = onSignOutGoogleDrive,
+            onToggleAutoUpload = onToggleDriveAutoUpload,
+            onUpdateFormatFilter = onUpdateDriveFormatFilter,
+            onUploadSelected = onUploadSelectedToDrive,
+            onUploadRated = { onUploadRatedToDrive(1) },
+            onDismiss = { isDriveDialogOpen = false },
+        )
+    }
 
     if (isConnectingWifiPtp) {
         AlertDialog(
@@ -414,6 +448,13 @@ fun TetheringTopBar(
                     onClick = onToggleLiveFollow
                 )
 
+                GoogleDriveStatusChip(
+                    googleAuthState = googleAuthState,
+                    autoUploadEnabled = driveSyncSettings.autoUploadEnabled,
+                    activeUploadCount = driveActiveUploadCount,
+                    onClick = { isDriveDialogOpen = true },
+                )
+
                 ExifToggleChip(
                     isVisible = isExifOverlayVisible,
                     onClick = onToggleExifOverlay
@@ -619,3 +660,284 @@ private fun ExifToggleChip(
         )
     }
 }
+
+@Composable
+private fun GoogleDriveStatusChip(
+    googleAuthState: GoogleAuthState,
+    autoUploadEnabled: Boolean,
+    activeUploadCount: Int,
+    onClick: () -> Unit,
+) {
+    val isSignedIn = googleAuthState is GoogleAuthState.SignedIn
+    val isError = googleAuthState is GoogleAuthState.Error
+    val containerColor = when {
+        isError -> StudioDanger.copy(alpha = 0.16f)
+        isSignedIn -> StudioSecondary.copy(alpha = 0.16f)
+        else -> StudioSurfaceVariant
+    }
+    val borderColor = when {
+        isError -> StudioDanger.copy(alpha = 0.6f)
+        isSignedIn -> StudioSecondary.copy(alpha = 0.6f)
+        else -> StudioBorder
+    }
+    val contentColor = when {
+        isError -> StudioDanger
+        isSignedIn -> StudioSecondary
+        else -> StudioTextSecondary
+    }
+    val label = when {
+        googleAuthState is GoogleAuthState.Authenticating -> "DRIVE: AUTH..."
+        isSignedIn && activeUploadCount > 0 -> "DRIVE ↑$activeUploadCount"
+        isSignedIn && autoUploadEnabled -> "DRIVE: AUTO"
+        isSignedIn -> "DRIVE: ON"
+        isError -> "DRIVE: ERR"
+        else -> "DRIVE"
+    }
+
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(containerColor)
+            .border(1.dp, borderColor, RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(7.dp)
+                .clip(CircleShape)
+                .background(contentColor),
+        )
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = contentColor,
+        )
+    }
+}
+
+@Composable
+private fun GoogleDriveSyncDialog(
+    sessionName: String,
+    googleAuthState: GoogleAuthState,
+    driveSyncSettings: DriveSyncSettings,
+    driveUploadedCount: Int,
+    driveActiveUploadCount: Int,
+    isGoogleOAuthConfigured: Boolean,
+    hasSelectedCompletedItem: Boolean,
+    onSignIn: () -> Unit,
+    onSignOut: () -> Unit,
+    onToggleAutoUpload: () -> Unit,
+    onUpdateFormatFilter: (includeRaw: Boolean, includeJpg: Boolean) -> Unit,
+    onUploadSelected: () -> Unit,
+    onUploadRated: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = StudioSurface,
+        titleContentColor = StudioTextPrimary,
+        textContentColor = StudioTextSecondary,
+        title = {
+            Text(
+                text = "Google Drive Backup (drive.file)",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        },
+        text = {
+            androidx.compose.foundation.layout.Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = "Target folder: My Drive / AirTether / $sessionName",
+                    fontSize = 12.sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = StudioPrimary,
+                )
+
+                when (googleAuthState) {
+                    GoogleAuthState.SignedOut -> {
+                        Text(
+                            text = "Status: Not connected",
+                            fontSize = 12.sp,
+                            color = StudioTextSecondary,
+                        )
+                    }
+                    GoogleAuthState.Authenticating -> {
+                        Text(
+                            text = "Status: Waiting for Google browser sign-in...",
+                            fontSize = 12.sp,
+                            color = StudioWarning,
+                        )
+                    }
+                    is GoogleAuthState.SignedIn -> {
+                        Text(
+                            text = "Connected: ${googleAuthState.accountEmail ?: "Google Account"}",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = StudioSecondary,
+                        )
+                        Text(
+                            text = "Uploaded: $driveUploadedCount  •  In Queue: $driveActiveUploadCount",
+                            fontSize = 11.sp,
+                            color = StudioTextSecondary,
+                        )
+                    }
+                    is GoogleAuthState.Error -> {
+                        Text(
+                            text = googleAuthState.message,
+                            fontSize = 12.sp,
+                            color = StudioDanger,
+                        )
+                    }
+                }
+
+                if (!isGoogleOAuthConfigured) {
+                    Text(
+                        text = "Client ID not set yet. Add GOOGLE_OAUTH_*_CLIENT_ID to local.properties (see docs/GOOGLE_DRIVE_OAUTH_SETUP.md).",
+                        fontSize = 11.sp,
+                        color = StudioWarning,
+                    )
+                }
+
+                // Auto-Upload Toggle Row
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(StudioSurfaceVariant)
+                        .border(1.dp, StudioBorder, RoundedCornerShape(8.dp))
+                        .clickable(onClick = onToggleAutoUpload)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Auto-upload on capture",
+                        fontSize = 12.sp,
+                        color = StudioTextPrimary,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Text(
+                        text = if (driveSyncSettings.autoUploadEnabled) "ON" else "OFF",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (driveSyncSettings.autoUploadEnabled) StudioSecondary else StudioTextSecondary,
+                    )
+                }
+
+                // Format Filter Row (RAW / JPG)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(
+                                if (driveSyncSettings.includeRaw) StudioPrimary.copy(alpha = 0.18f) else StudioSurfaceVariant
+                            )
+                            .border(
+                                1.dp,
+                                if (driveSyncSettings.includeRaw) StudioPrimary else StudioBorder,
+                                RoundedCornerShape(8.dp),
+                            )
+                            .clickable {
+                                onUpdateFormatFilter(!driveSyncSettings.includeRaw, driveSyncSettings.includeJpg)
+                            }
+                            .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = if (driveSyncSettings.includeRaw) "RAW: ON" else "RAW: OFF",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (driveSyncSettings.includeRaw) StudioPrimary else StudioTextSecondary,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(
+                                if (driveSyncSettings.includeJpg) StudioPrimary.copy(alpha = 0.18f) else StudioSurfaceVariant
+                            )
+                            .border(
+                                1.dp,
+                                if (driveSyncSettings.includeJpg) StudioPrimary else StudioBorder,
+                                RoundedCornerShape(8.dp),
+                            )
+                            .clickable {
+                                onUpdateFormatFilter(driveSyncSettings.includeRaw, !driveSyncSettings.includeJpg)
+                            }
+                            .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = if (driveSyncSettings.includeJpg) "JPG: ON" else "JPG: OFF",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (driveSyncSettings.includeJpg) StudioPrimary else StudioTextSecondary,
+                        )
+                    }
+                }
+
+                if (googleAuthState is GoogleAuthState.SignedIn) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FilledTonalButton(
+                            enabled = hasSelectedCompletedItem,
+                            onClick = onUploadSelected,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(8.dp),
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = StudioPrimary.copy(alpha = 0.18f),
+                                contentColor = StudioPrimary,
+                            ),
+                        ) {
+                            Text("Upload Selected", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                        FilledTonalButton(
+                            onClick = onUploadRated,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(8.dp),
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = StudioSecondary.copy(alpha = 0.18f),
+                                contentColor = StudioSecondary,
+                            ),
+                        ) {
+                            Text("Upload ★1+", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (googleAuthState is GoogleAuthState.SignedIn) {
+                TextButton(onClick = onSignOut) {
+                    Text("Sign Out", color = StudioDanger, fontWeight = FontWeight.Bold)
+                }
+            } else {
+                TextButton(
+                    enabled = googleAuthState !is GoogleAuthState.Authenticating,
+                    onClick = onSignIn,
+                ) {
+                    Text("Connect Google Drive", color = StudioPrimary, fontWeight = FontWeight.Bold)
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Close", color = StudioTextSecondary)
+            }
+        },
+    )
+}
+

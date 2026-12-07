@@ -44,6 +44,7 @@ kotlin {
         }
         commonMain.dependencies {
             api(projects.core.nikonPtp)
+            api(projects.core.googleDrive)
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)

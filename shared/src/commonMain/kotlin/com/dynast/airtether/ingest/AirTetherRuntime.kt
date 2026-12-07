@@ -60,6 +60,17 @@ object AirTetherRuntime {
         )
     }
 
+    val googleDriveAuthManager: com.dynast.airtether.core.googledrive.auth.GoogleDriveAuthManager by lazy {
+        com.dynast.airtether.core.googledrive.auth.GoogleDriveAuthManager()
+    }
+
+    val googleDriveSyncManager: com.dynast.airtether.core.googledrive.sync.GoogleDriveSyncManager by lazy {
+        com.dynast.airtether.core.googledrive.sync.GoogleDriveSyncManager(
+            authManager = googleDriveAuthManager,
+            scope = ptpScope,
+        )
+    }
+
     suspend fun attachUsbPtpTransport(
         transport: PtpTransport,
         autoStartLiveView: Boolean = false,

@@ -99,7 +99,13 @@ data class TetheringUiState(
     val isLiveViewActive: Boolean = false,
     val liveViewFrame: com.dynast.airtether.domain.port.LiveViewFramePacket? = null,
     val ptpEndpointLabel: String? = null,
-    val ptpErrorMessage: String? = null
+    val ptpErrorMessage: String? = null,
+    val googleAuthState: com.dynast.airtether.core.googledrive.auth.GoogleAuthState =
+        com.dynast.airtether.core.googledrive.auth.GoogleAuthState.SignedOut,
+    val driveSyncSettings: com.dynast.airtether.core.googledrive.sync.DriveSyncSettings =
+        com.dynast.airtether.core.googledrive.sync.DriveSyncSettings(),
+    val driveUploadStatuses: Map<String, com.dynast.airtether.core.googledrive.sync.DriveUploadStatus> = emptyMap(),
+    val isGoogleOAuthConfigured: Boolean = false,
 ) {
     val visibleItems: List<TetherMediaItem>
         get() = if (minRatingFilter <= 0) items else items.filter { it.rating >= minRatingFilter }
@@ -112,6 +118,17 @@ data class TetheringUiState(
 
     val transferringCount: Int
         get() = items.count { it.transferStatus is TransferStatus.Transferring }
+
+    val driveUploadedCount: Int
+        get() = driveUploadStatuses.values.count {
+            it is com.dynast.airtether.core.googledrive.sync.DriveUploadStatus.Uploaded
+        }
+
+    val driveActiveUploadCount: Int
+        get() = driveUploadStatuses.values.count {
+            it is com.dynast.airtether.core.googledrive.sync.DriveUploadStatus.Queued ||
+                it is com.dynast.airtether.core.googledrive.sync.DriveUploadStatus.Uploading
+        }
 
     val hasMockItems: Boolean
         get() = items.any { it.id.startsWith("mock-") || it.id.startsWith("item_") }
