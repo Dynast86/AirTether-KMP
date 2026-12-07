@@ -9,7 +9,7 @@ import android.util.Base64
 import androidx.browser.customtabs.CustomTabsIntent
 import com.dynast.airtether.core.googledrive.config.AndroidGoogleOAuthContext
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
+import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -17,6 +17,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.security.KeyStore
 import java.security.SecureRandom
+import java.util.concurrent.TimeUnit
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -28,7 +29,16 @@ internal actual fun secureRandomBytes(size: Int): ByteArray {
 
 internal actual fun currentEpochMillis(): Long = System.currentTimeMillis()
 
-internal actual fun createDefaultHttpClient(): HttpClient = HttpClient(CIO)
+internal actual fun createDefaultHttpClient(): HttpClient = HttpClient(OkHttp) {
+    engine {
+        config {
+            connectTimeout(30, TimeUnit.SECONDS)
+            readTimeout(120, TimeUnit.SECONDS)
+            writeTimeout(120, TimeUnit.SECONDS)
+            retryOnConnectionFailure(true)
+        }
+    }
+}
 
 /**
  * Bridges Android Activity deep-link redirect callbacks (`com.dynast.airtether:/oauth2redirect`)

@@ -1,7 +1,7 @@
 package com.dynast.airtether.core.googledrive.auth
 
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
+import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
@@ -17,6 +17,7 @@ import java.net.URLDecoder
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermissions
 import java.security.SecureRandom
+import java.util.concurrent.TimeUnit
 
 internal actual fun secureRandomBytes(size: Int): ByteArray {
     return ByteArray(size).also { SecureRandom().nextBytes(it) }
@@ -24,7 +25,16 @@ internal actual fun secureRandomBytes(size: Int): ByteArray {
 
 internal actual fun currentEpochMillis(): Long = System.currentTimeMillis()
 
-internal actual fun createDefaultHttpClient(): HttpClient = HttpClient(CIO)
+internal actual fun createDefaultHttpClient(): HttpClient = HttpClient(OkHttp) {
+    engine {
+        config {
+            connectTimeout(30, TimeUnit.SECONDS)
+            readTimeout(120, TimeUnit.SECONDS)
+            writeTimeout(120, TimeUnit.SECONDS)
+            retryOnConnectionFailure(true)
+        }
+    }
+}
 
 /**
  * Desktop OAuth 2.0 loopback flow:
