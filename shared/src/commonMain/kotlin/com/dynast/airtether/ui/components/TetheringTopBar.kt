@@ -438,7 +438,7 @@ fun TetheringTopBar(
             ProfileAvatarBadge(
                 userProfile = userProfile,
                 size = 38.dp,
-                showSettingsDot = true,
+                showSettingsDot = false,
                 modifier = Modifier
                     .clip(CircleShape)
                     .semantics { contentDescription = settingsLabel }
