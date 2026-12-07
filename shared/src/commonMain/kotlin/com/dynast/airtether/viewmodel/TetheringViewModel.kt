@@ -180,8 +180,11 @@ class TetheringViewModel(
                             is com.dynast.airtether.core.googledrive.auth.GoogleAuthState.SignedIn -> {
                                 val email = authState.accountEmail
                                 com.dynast.airtether.model.UserProfile(
-                                    displayName = email?.substringBefore('@') ?: "Google User",
+                                    displayName = authState.accountName?.takeIf { it.isNotBlank() }
+                                        ?: email?.substringBefore('@')
+                                        ?: "Google User",
                                     email = email,
+                                    avatarUrl = authState.avatarUrl,
                                 )
                             }
                             com.dynast.airtether.core.googledrive.auth.GoogleAuthState.SignedOut -> {

@@ -13,6 +13,8 @@ data class GoogleOAuthTokens(
     val idToken: String? = null,
     val scope: String? = null,
     val userEmail: String? = null,
+    val userName: String? = null,
+    val userAvatarUrl: String? = null,
 ) {
     fun isExpired(nowEpochMillis: Long, leewayMillis: Long = 60_000L): Boolean {
         return nowEpochMillis + leewayMillis >= expiresAtEpochMillis
@@ -28,6 +30,8 @@ sealed interface GoogleAuthState {
     data class SignedIn(
         val accountEmail: String?,
         val expiresAtEpochMillis: Long,
+        val accountName: String? = null,
+        val avatarUrl: String? = null,
     ) : GoogleAuthState
     data class Error(val message: String) : GoogleAuthState
 }

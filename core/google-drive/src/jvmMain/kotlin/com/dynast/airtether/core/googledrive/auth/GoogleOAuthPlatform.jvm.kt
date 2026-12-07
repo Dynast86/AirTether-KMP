@@ -37,8 +37,8 @@ private class DesktopLoopbackBrowserLauncher : GoogleAuthBrowserLauncher {
 
     override suspend fun prepareRedirectUri(configuredRedirectUri: String): String = withContext(Dispatchers.IO) {
         boundServerSocket?.close()
-        val socket = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
-        socket.soTimeout = 180_000 // 3 minutes timeout for user sign-in
+        val socket = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
+        socket.soTimeout = 300_000 // 5 minutes timeout for user sign-in
         boundServerSocket = socket
         "http://127.0.0.1:${socket.localPort}/callback"
     }
@@ -57,44 +57,76 @@ private class DesktopLoopbackBrowserLauncher : GoogleAuthBrowserLauncher {
         try {
             openSystemBrowser(authUrl)
             server.use { srv ->
-                val client = srv.accept()
-                client.use { sock ->
-                    val reader = BufferedReader(InputStreamReader(sock.getInputStream()))
-                    val requestLine = reader.readLine().orEmpty()
-                    // Example: GET /callback?state=abc&code=xyz HTTP/1.1
-                    val rawPath = requestLine.split(" ").getOrNull(1).orEmpty()
-                    val query = rawPath.substringAfter('?', "")
-                    val params = parseQueryParams(query)
+                while (true) {
+                    val client = srv.accept()
+                    client.soTimeout = 5_000
+                    val result: OAuthCallbackResult? = client.use { sock ->
+                        val reader = BufferedReader(InputStreamReader(sock.getInputStream()))
+                        val requestLine = reader.readLine().orEmpty()
+                        if (requestLine.isBlank()) {
+                            // Ignore Chrome speculative/preconnect sockets
+                            return@use null
+                        }
+                        // Drain remaining HTTP request headers cleanly to avoid TCP RST
+                        while (true) {
+                            val headerLine = reader.readLine() ?: break
+                            if (headerLine.isEmpty()) break
+                        }
 
-                    val error = params["error"]
-                    val html = if (error != null) {
-                        "<html><body style='font-family:sans-serif;padding:32px'><h2>Google Drive Sign-In Failed</h2><p>$error</p><p>You may close this tab.</p></body></html>"
-                    } else {
-                        "<html><body style='font-family:sans-serif;padding:32px'><h2>AirTether Connected to Google Drive</h2><p>You can close this browser tab and return to AirTether.</p></body></html>"
-                    }
-                    val httpResponse = buildString {
-                        append("HTTP/1.1 200 OK\r\n")
-                        append("Content-Type: text/html; charset=UTF-8\r\n")
-                        append("Content-Length: ${html.toByteArray(Charsets.UTF_8).size}\r\n")
-                        append("Connection: close\r\n\r\n")
-                        append(html)
-                    }
-                    sock.getOutputStream().write(httpResponse.toByteArray(Charsets.UTF_8))
-                    sock.getOutputStream().flush()
+                        val rawPath = requestLine.split(" ").getOrNull(1).orEmpty()
+                        val pathOnly = rawPath.substringBefore('?')
+                        if (pathOnly != "/callback") {
+                            // Ignore /favicon.ico or unrelated browser probes
+                            val notFound = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                            sock.getOutputStream().write(notFound.toByteArray(Charsets.UTF_8))
+                            sock.getOutputStream().flush()
+                            return@use null
+                        }
 
-                    if (!error.isNullOrBlank()) {
-                        return@withContext OAuthCallbackResult.Error(
-                            error = error,
-                            description = params["error_description"],
-                        )
+                        val query = rawPath.substringAfter('?', "")
+                        val params = parseQueryParams(query)
+
+                        val error = params["error"]
+                        val html = if (error != null) {
+                            "<html><body style='font-family:sans-serif;padding:32px'><h2>Google Drive Sign-In Failed</h2><p>$error</p><p>You may close this tab.</p></body></html>"
+                        } else {
+                            "<html><body style='font-family:sans-serif;padding:32px'><h2>AirTether Connected to Google Drive</h2><p>로그인 완료! 이 브라우저 탭을 닫고 AirTether 앱으로 돌아가세요.</p></body></html>"
+                        }
+                        val httpResponse = buildString {
+                            append("HTTP/1.1 200 OK\r\n")
+                            append("Content-Type: text/html; charset=UTF-8\r\n")
+                            append("Content-Length: ${html.toByteArray(Charsets.UTF_8).size}\r\n")
+                            append("Connection: close\r\n\r\n")
+                            append(html)
+                        }
+                        sock.getOutputStream().write(httpResponse.toByteArray(Charsets.UTF_8))
+                        sock.getOutputStream().flush()
+
+                        if (!error.isNullOrBlank()) {
+                            return@use OAuthCallbackResult.Error(
+                                error = error,
+                                description = params["error_description"],
+                            )
+                        }
+                        val code = params["code"]
+                        if (code.isNullOrBlank()) {
+                            OAuthCallbackResult.Cancelled
+                        } else {
+                            OAuthCallbackResult.Success(code = code, state = params["state"])
+                        }
                     }
-                    val code = params["code"]
-                    if (code.isNullOrBlank()) {
-                        return@withContext OAuthCallbackResult.Cancelled
+                    if (result != null) {
+                        return@withContext result
                     }
-                    OAuthCallbackResult.Success(code = code, state = params["state"])
                 }
             }
+            OAuthCallbackResult.Cancelled
+        } catch (t: java.net.SocketTimeoutException) {
+            runCatching { server.close() }
+            OAuthCallbackResult.Error(
+                error = "timeout",
+                description = "브라우저에서 Google 로그인 콜백을 받지 못했습니다 (시간 초과). 브라우저에서 권한 허용까지 완료했는지 확인 후 다시 시도해 주세요.",
+            )
         } catch (t: Throwable) {
             runCatching { server.close() }
             OAuthCallbackResult.Error("loopback_failed", t.message)

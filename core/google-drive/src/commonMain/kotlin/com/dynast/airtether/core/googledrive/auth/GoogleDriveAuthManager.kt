@@ -37,10 +37,7 @@ class GoogleDriveAuthManager(
                 return
             }
             cachedTokens = saved
-            _authState.value = GoogleAuthState.SignedIn(
-                accountEmail = saved.userEmail,
-                expiresAtEpochMillis = saved.expiresAtEpochMillis,
-            )
+            _authState.value = saved.toSignedInState()
         }
     }
 
@@ -90,10 +87,7 @@ class GoogleDriveAuthManager(
                     tokenMutex.withLock {
                         cachedTokens = tokens
                         tokenStore.save(tokens)
-                        _authState.value = GoogleAuthState.SignedIn(
-                            accountEmail = tokens.userEmail,
-                            expiresAtEpochMillis = tokens.expiresAtEpochMillis,
-                        )
+                        _authState.value = tokens.toSignedInState()
                     }
                     tokens
                 }
@@ -133,15 +127,14 @@ class GoogleDriveAuthManager(
             config = config,
             refreshToken = refreshToken,
             existingEmail = current.userEmail,
+            existingName = current.userName,
+            existingAvatarUrl = current.userAvatarUrl,
         )
         return refreshed.fold(
             onSuccess = { newTokens ->
                 cachedTokens = newTokens
                 runCatching { tokenStore.save(newTokens) }
-                _authState.value = GoogleAuthState.SignedIn(
-                    accountEmail = newTokens.userEmail,
-                    expiresAtEpochMillis = newTokens.expiresAtEpochMillis,
-                )
+                _authState.value = newTokens.toSignedInState()
                 Result.success(newTokens.accessToken)
             },
             onFailure = { err ->
@@ -163,14 +156,14 @@ class GoogleDriveAuthManager(
     }
 
     private fun currentSignedInOrSignedOutState(): GoogleAuthState {
-        val current = cachedTokens
-        return if (current != null) {
-            GoogleAuthState.SignedIn(
-                accountEmail = current.userEmail,
-                expiresAtEpochMillis = current.expiresAtEpochMillis,
-            )
-        } else {
-            GoogleAuthState.SignedOut
-        }
+        return cachedTokens?.toSignedInState() ?: GoogleAuthState.SignedOut
     }
+
+    private fun GoogleOAuthTokens.toSignedInState(): GoogleAuthState.SignedIn =
+        GoogleAuthState.SignedIn(
+            accountEmail = userEmail,
+            expiresAtEpochMillis = expiresAtEpochMillis,
+            accountName = userName,
+            avatarUrl = userAvatarUrl,
+        )
 }

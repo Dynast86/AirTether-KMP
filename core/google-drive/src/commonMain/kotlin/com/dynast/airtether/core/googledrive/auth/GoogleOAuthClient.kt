@@ -73,14 +73,16 @@ class GoogleOAuthClient(
         }
         val dto = json.decodeFromString<TokenResponseDto>(body)
         val expiresAt = clockMillis() + (dto.expiresInSeconds * 1000L)
-        val email = fetchUserEmail(dto.accessToken)
+        val profile = fetchUserProfile(dto.accessToken)
         GoogleOAuthTokens(
             accessToken = dto.accessToken,
             refreshToken = dto.refreshToken,
             expiresAtEpochMillis = expiresAt,
             idToken = dto.idToken,
             scope = dto.scope,
-            userEmail = email,
+            userEmail = profile?.email,
+            userName = profile?.name,
+            userAvatarUrl = profile?.picture,
         )
     }
 
@@ -88,6 +90,8 @@ class GoogleOAuthClient(
         config: GoogleOAuthConfig,
         refreshToken: String,
         existingEmail: String? = null,
+        existingName: String? = null,
+        existingAvatarUrl: String? = null,
     ): Result<GoogleOAuthTokens> = runCatching {
         val response = httpClient.submitForm(
             url = TOKEN_ENDPOINT,
@@ -107,22 +111,27 @@ class GoogleOAuthClient(
         }
         val dto = json.decodeFromString<TokenResponseDto>(body)
         val expiresAt = clockMillis() + (dto.expiresInSeconds * 1000L)
+        val profile = if (existingEmail == null || existingName == null) fetchUserProfile(dto.accessToken) else null
         GoogleOAuthTokens(
             accessToken = dto.accessToken,
             refreshToken = dto.refreshToken ?: refreshToken,
             expiresAtEpochMillis = expiresAt,
             idToken = dto.idToken,
             scope = dto.scope,
-            userEmail = existingEmail ?: fetchUserEmail(dto.accessToken),
+            userEmail = existingEmail ?: profile?.email,
+            userName = existingName ?: profile?.name,
+            userAvatarUrl = existingAvatarUrl ?: profile?.picture,
         )
     }
 
-    suspend fun fetchUserEmail(accessToken: String): String? = runCatching {
+    suspend fun fetchUserEmail(accessToken: String): String? = fetchUserProfile(accessToken)?.email
+
+    private suspend fun fetchUserProfile(accessToken: String): UserInfoDto? = runCatching {
         val response = httpClient.get(USERINFO_ENDPOINT) {
             header(HttpHeaders.Authorization, "Bearer $accessToken")
         }
         if (!response.status.isSuccess()) return@runCatching null
-        json.decodeFromString<UserInfoDto>(response.bodyAsText()).email
+        json.decodeFromString<UserInfoDto>(response.bodyAsText())
     }.getOrNull()
 
     suspend fun revokeToken(token: String): Result<Unit> = runCatching {
@@ -146,6 +155,8 @@ class GoogleOAuthClient(
     @Serializable
     private data class UserInfoDto(
         val email: String? = null,
+        val name: String? = null,
+        val picture: String? = null,
     )
 
     @Serializable
