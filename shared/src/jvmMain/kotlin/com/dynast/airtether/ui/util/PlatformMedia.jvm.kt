@@ -11,10 +11,14 @@ import java.net.NetworkInterface
 
 actual suspend fun loadImageBitmapFromUri(uri: String): ImageBitmap? = withContext(Dispatchers.IO) {
     runCatching {
-        val path = uri.removePrefix("file://")
-        val file = File(path)
-        if (!file.exists() || !file.isFile) return@runCatching null
-        val bytes = file.readBytes()
+        val bytes = if (uri.startsWith("http://") || uri.startsWith("https://")) {
+            java.net.URL(uri).openStream().use { it.readBytes() }
+        } else {
+            val path = uri.removePrefix("file://")
+            val file = File(path)
+            if (!file.exists() || !file.isFile) return@runCatching null
+            file.readBytes()
+        }
         Image.makeFromEncoded(bytes).toComposeImageBitmap()
     }.getOrNull()
 }

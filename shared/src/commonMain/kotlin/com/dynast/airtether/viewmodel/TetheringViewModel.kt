@@ -10,10 +10,12 @@ import com.dynast.airtether.domain.port.PhotoStorage
 import com.dynast.airtether.domain.port.PtpSessionManager
 import com.dynast.airtether.domain.port.RawPreviewExtractor
 import com.dynast.airtether.ingest.FtpHostController
+import com.dynast.airtether.model.AppLanguage
 import com.dynast.airtether.model.ExifMetadata
 import com.dynast.airtether.model.ServerStatus
 import com.dynast.airtether.model.TetherMediaItem
 import com.dynast.airtether.model.TetheringUiState
+import com.dynast.airtether.model.ThemeMode
 import com.dynast.airtether.model.TransferStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +55,9 @@ sealed interface TetheringIntent {
     data class UpdateDriveFormatFilter(val includeRaw: Boolean, val includeJpg: Boolean) : TetheringIntent
     data class UploadItemToDrive(val itemId: String) : TetheringIntent
     data class UploadRatedItemsToDrive(val minRating: Int = 1) : TetheringIntent
+    data class SetThemeMode(val mode: ThemeMode) : TetheringIntent
+    data object ToggleDynamicColor : TetheringIntent
+    data class SetAppLanguage(val language: AppLanguage) : TetheringIntent
 }
 
 /**
@@ -155,6 +160,11 @@ class TetheringViewModel(
             }
             is TetheringIntent.UploadItemToDrive -> handleUploadItemToDrive(intent.itemId)
             is TetheringIntent.UploadRatedItemsToDrive -> handleUploadRatedItemsToDrive(intent.minRating)
+            is TetheringIntent.SetThemeMode -> _uiState.update { it.copy(themeMode = intent.mode) }
+            TetheringIntent.ToggleDynamicColor -> _uiState.update {
+                it.copy(isDynamicColorEnabled = !it.isDynamicColorEnabled)
+            }
+            is TetheringIntent.SetAppLanguage -> _uiState.update { it.copy(appLanguage = intent.language) }
         }
     }
 
@@ -165,7 +175,25 @@ class TetheringViewModel(
             scope.launch { auth.restoreSession() }
             scope.launch {
                 auth.authState.collect { authState ->
-                    _uiState.update { it.copy(googleAuthState = authState) }
+                    _uiState.update { state ->
+                        val nextProfile = when (authState) {
+                            is com.dynast.airtether.core.googledrive.auth.GoogleAuthState.SignedIn -> {
+                                val email = authState.accountEmail
+                                com.dynast.airtether.model.UserProfile(
+                                    displayName = email?.substringBefore('@') ?: "Google User",
+                                    email = email,
+                                )
+                            }
+                            com.dynast.airtether.core.googledrive.auth.GoogleAuthState.SignedOut -> {
+                                com.dynast.airtether.model.UserProfile()
+                            }
+                            else -> state.userProfile
+                        }
+                        state.copy(
+                            googleAuthState = authState,
+                            userProfile = nextProfile,
+                        )
+                    }
                 }
             }
         }

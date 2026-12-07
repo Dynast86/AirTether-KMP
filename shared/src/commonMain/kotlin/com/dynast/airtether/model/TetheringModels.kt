@@ -85,6 +85,36 @@ sealed interface ServerStatus {
 }
 
 /**
+ * Application color theme mode (Follow System / Light / Dark).
+ */
+enum class ThemeMode {
+    SYSTEM,
+    LIGHT,
+    DARK
+}
+
+/**
+ * Application display language override (Follow System / Korean / English).
+ */
+enum class AppLanguage {
+    SYSTEM,
+    KOREAN,
+    ENGLISH
+}
+
+/**
+ * Signed-in user profile (e.g. Google account for Google Photos sync & top-right avatar).
+ */
+data class UserProfile(
+    val displayName: String? = null,
+    val email: String? = null,
+    val avatarUrl: String? = null
+) {
+    val isSignedIn: Boolean
+        get() = !email.isNullOrBlank()
+}
+
+/**
  * Single source of truth UI state for the Tethering screen (MVI / UDF).
  */
 data class TetheringUiState(
@@ -106,6 +136,10 @@ data class TetheringUiState(
         com.dynast.airtether.core.googledrive.sync.DriveSyncSettings(),
     val driveUploadStatuses: Map<String, com.dynast.airtether.core.googledrive.sync.DriveUploadStatus> = emptyMap(),
     val isGoogleOAuthConfigured: Boolean = false,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val isDynamicColorEnabled: Boolean = true,
+    val appLanguage: AppLanguage = AppLanguage.SYSTEM,
+    val userProfile: UserProfile = UserProfile(),
 ) {
     val visibleItems: List<TetherMediaItem>
         get() = if (minRatingFilter <= 0) items else items.filter { it.rating >= minRatingFilter }

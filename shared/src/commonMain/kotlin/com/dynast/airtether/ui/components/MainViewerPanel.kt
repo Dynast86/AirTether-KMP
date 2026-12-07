@@ -1,10 +1,45 @@
 package com.dynast.airtether.ui.components
 
+import airtether_kmp.shared.generated.resources.Res
+import airtether_kmp.shared.generated.resources.exif_aperture
+import airtether_kmp.shared.generated.resources.exif_asset
+import airtether_kmp.shared.generated.resources.exif_camera
+import airtether_kmp.shared.generated.resources.exif_focal
+import airtether_kmp.shared.generated.resources.exif_iso
+import airtether_kmp.shared.generated.resources.exif_shutter
+import airtether_kmp.shared.generated.resources.exif_unknown_body
+import airtether_kmp.shared.generated.resources.liveview_badge
+import airtether_kmp.shared.generated.resources.liveview_badge_res
+import airtether_kmp.shared.generated.resources.liveview_starting
+import airtether_kmp.shared.generated.resources.liveview_waiting
+import airtether_kmp.shared.generated.resources.toolbar_exif
+import airtether_kmp.shared.generated.resources.toolbar_follow_on
+import airtether_kmp.shared.generated.resources.toolbar_follow_paused
+import airtether_kmp.shared.generated.resources.toolbar_live_view_off
+import airtether_kmp.shared.generated.resources.toolbar_live_view_on
+import airtether_kmp.shared.generated.resources.toolbar_shutter
+import airtether_kmp.shared.generated.resources.toolbar_zoom_1to1
+import airtether_kmp.shared.generated.resources.toolbar_zoom_fit
+import airtether_kmp.shared.generated.resources.viewer_empty_subtitle
+import airtether_kmp.shared.generated.resources.viewer_empty_title
+import airtether_kmp.shared.generated.resources.viewer_extracting_preview
+import airtether_kmp.shared.generated.resources.viewer_hint_double_tap
+import airtether_kmp.shared.generated.resources.viewer_hint_paused
+import airtether_kmp.shared.generated.resources.viewer_jpg_decoded
+import airtether_kmp.shared.generated.resources.viewer_rate_label
+import airtether_kmp.shared.generated.resources.viewer_raw_extracted
+import airtether_kmp.shared.generated.resources.viewer_receiving_raw
+import airtether_kmp.shared.generated.resources.viewer_retry_ftp
+import airtether_kmp.shared.generated.resources.viewer_transfer_interrupted
+import airtether_kmp.shared.generated.resources.viewer_zoom_fit_label
+import airtether_kmp.shared.generated.resources.viewer_zoom_percent
+import airtether_kmp.shared.generated.resources.viewer_zoom_reset
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -12,11 +47,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,9 +60,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,30 +84,24 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import com.dynast.airtether.ui.util.loadImageBitmapFromUri
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dynast.airtether.domain.port.LiveViewFramePacket
 import com.dynast.airtether.model.ExifMetadata
 import com.dynast.airtether.model.TetherMediaItem
 import com.dynast.airtether.model.TransferStatus
-import com.dynast.airtether.ui.theme.StudioBackground
-import com.dynast.airtether.ui.theme.StudioBorder
-import com.dynast.airtether.ui.theme.StudioDanger
-import com.dynast.airtether.ui.theme.StudioPrimary
-import com.dynast.airtether.ui.theme.StudioSecondary
-import com.dynast.airtether.ui.theme.StudioSurface
-import com.dynast.airtether.ui.theme.StudioSurfaceVariant
-import com.dynast.airtether.ui.theme.StudioTextPrimary
-import com.dynast.airtether.ui.theme.StudioTextSecondary
-import com.dynast.airtether.ui.theme.StudioWarning
+import com.dynast.airtether.ui.layout.LocalExpressiveSpacing
+import com.dynast.airtether.ui.theme.AirTetherThemeTokens
 import com.dynast.airtether.ui.util.decodeImageBitmap
+import com.dynast.airtether.ui.util.loadImageBitmapFromUri
+import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
 @Composable
@@ -77,13 +109,22 @@ fun MainViewerPanel(
     selectedItem: TetherMediaItem?,
     isExifOverlayVisible: Boolean,
     isLiveFollowEnabled: Boolean,
+    isPtpConnected: Boolean,
     isLiveViewActive: Boolean,
     liveViewFrame: LiveViewFramePacket?,
     onUserGesture: () -> Unit,
     onUpdateRating: (String, Int) -> Unit,
     onRetryTransfer: (String) -> Unit,
+    onToggleLiveFollow: () -> Unit,
+    onToggleExifOverlay: () -> Unit,
+    onToggleLiveView: () -> Unit,
+    onTriggerShutter: () -> Unit,
+    bottomOverlayInset: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
+    val semantic = AirTetherThemeTokens.semanticColors
+    val spacing = LocalExpressiveSpacing.current
+
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
 
@@ -96,7 +137,7 @@ fun MainViewerPanel(
     Box(
         modifier = modifier
             .fillMaxHeight()
-            .background(StudioBackground)
+            .background(semantic.viewerCanvas)
             .clipToBounds()
     ) {
         if (isLiveViewActive) {
@@ -152,7 +193,7 @@ fun MainViewerPanel(
                 )
             }
 
-            // Top Viewer Overlay Bar: Pipeline Info + Zoom Indicator + Field Culling Rating
+            // Top Viewer Overlay Bar: Zoom Indicator + Gesture Hint + Quick Field Culling Rating
             ViewerTopHudBar(
                 item = selectedItem,
                 scale = scale,
@@ -165,21 +206,194 @@ fun MainViewerPanel(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .padding(16.dp)
+                    .padding(spacing.paneInnerPadding)
+            )
+        }
+
+        // Bottom Floating Stack: EXIF Pill + Material 3 Expressive Floating Action Toolbar
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(
+                    start = spacing.paneInnerPadding,
+                    end = spacing.paneInnerPadding,
+                    bottom = spacing.paneInnerPadding + bottomOverlayInset
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (!isLiveViewActive && selectedItem != null) {
+                AnimatedVisibility(
+                    visible = isExifOverlayVisible,
+                    enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
+                    exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 })
+                ) {
+                    FloatingExifBar(item = selectedItem)
+                }
+            }
+
+            ViewerFloatingToolbar(
+                isLiveViewActive = isLiveViewActive,
+                isPtpConnected = isPtpConnected,
+                isLiveFollowEnabled = isLiveFollowEnabled,
+                isExifOverlayVisible = isExifOverlayVisible,
+                isZoomed = scale > 1.05f,
+                canZoom = !isLiveViewActive && selectedItem != null,
+                onToggleLiveView = onToggleLiveView,
+                onTriggerShutter = onTriggerShutter,
+                onToggleLiveFollow = onToggleLiveFollow,
+                onToggleExifOverlay = onToggleExifOverlay,
+                onToggleZoom = {
+                    onUserGesture()
+                    if (scale > 1.05f) {
+                        scale = 1f
+                        offset = Offset.Zero
+                    } else {
+                        scale = 2.5f
+                    }
+                }
+            )
+        }
+    }
+}
+
+/**
+ * Material 3 Expressive semi-translucent Floating Action Toolbar anchored near the bottom thumb zone.
+ */
+@Composable
+private fun ViewerFloatingToolbar(
+    isLiveViewActive: Boolean,
+    isPtpConnected: Boolean,
+    isLiveFollowEnabled: Boolean,
+    isExifOverlayVisible: Boolean,
+    isZoomed: Boolean,
+    canZoom: Boolean,
+    onToggleLiveView: () -> Unit,
+    onTriggerShutter: () -> Unit,
+    onToggleLiveFollow: () -> Unit,
+    onToggleExifOverlay: () -> Unit,
+    onToggleZoom: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val semantic = AirTetherThemeTokens.semanticColors
+
+    Surface(
+        modifier = modifier,
+        shape = CircleShape,
+        color = colorScheme.surfaceContainerHigh.copy(alpha = 0.90f),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.6f)),
+        tonalElevation = 4.dp,
+        shadowElevation = 6.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            // LiveView Toggle
+            FloatingToolbarPill(
+                label = if (isLiveViewActive) {
+                    stringResource(Res.string.toolbar_live_view_on)
+                } else {
+                    stringResource(Res.string.toolbar_live_view_off)
+                },
+                dotColor = if (isLiveViewActive) semantic.danger else colorScheme.onSurfaceVariant,
+                containerColor = if (isLiveViewActive) semantic.dangerContainer else Color.Transparent,
+                contentColor = if (isLiveViewActive) semantic.onDangerContainer else colorScheme.onSurface,
+                onClick = onToggleLiveView
             )
 
-            // Bottom Floating EXIF Info Bar
-            AnimatedVisibility(
-                visible = isExifOverlayVisible,
-                enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
-                exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 }),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 20.dp, start = 24.dp, end = 24.dp)
-            ) {
-                FloatingExifBar(item = selectedItem)
+            // PTP Shutter Trigger (visible when PTP connected or LiveView active)
+            if (isPtpConnected || isLiveViewActive) {
+                FloatingToolbarPill(
+                    label = stringResource(Res.string.toolbar_shutter),
+                    dotColor = semantic.warning,
+                    containerColor = semantic.warningContainer,
+                    contentColor = semantic.onWarningContainer,
+                    onClick = onTriggerShutter
+                )
+            }
+
+            // Live Follow Toggle
+            FloatingToolbarPill(
+                label = if (isLiveFollowEnabled) {
+                    stringResource(Res.string.toolbar_follow_on)
+                } else {
+                    stringResource(Res.string.toolbar_follow_paused)
+                },
+                dotColor = if (isLiveFollowEnabled) semantic.success else semantic.warning,
+                containerColor = if (isLiveFollowEnabled) semantic.successContainer else semantic.warningContainer,
+                contentColor = if (isLiveFollowEnabled) semantic.onSuccessContainer else semantic.onWarningContainer,
+                onClick = onToggleLiveFollow
+            )
+
+            // EXIF HUD Toggle
+            FloatingToolbarPill(
+                label = stringResource(Res.string.toolbar_exif),
+                dotColor = null,
+                containerColor = if (isExifOverlayVisible) colorScheme.primaryContainer else Color.Transparent,
+                contentColor = if (isExifOverlayVisible) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                onClick = onToggleExifOverlay
+            )
+
+            if (canZoom) {
+                Box(
+                    modifier = Modifier
+                        .height(18.dp)
+                        .width(1.dp)
+                        .background(colorScheme.outlineVariant)
+                )
+
+                FloatingToolbarPill(
+                    label = if (isZoomed) {
+                        stringResource(Res.string.toolbar_zoom_fit)
+                    } else {
+                        stringResource(Res.string.toolbar_zoom_1to1)
+                    },
+                    dotColor = null,
+                    containerColor = if (isZoomed) colorScheme.primaryContainer else Color.Transparent,
+                    contentColor = if (isZoomed) colorScheme.onPrimaryContainer else colorScheme.onSurface,
+                    onClick = onToggleZoom
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun FloatingToolbarPill(
+    label: String,
+    dotColor: Color?,
+    containerColor: Color,
+    contentColor: Color,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(containerColor)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        if (dotColor != null) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(dotColor)
+            )
+        }
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = contentColor
+        )
     }
 }
 
@@ -190,6 +404,8 @@ private fun EmbeddedPreviewFrame(
     offset: Offset,
     onRetry: () -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val semantic = AirTetherThemeTokens.semanticColors
     val accentColor = Color(item.previewAccentHex)
     val decodedBitmap by produceState<ImageBitmap?>(initialValue = null, key1 = item.displayUri) {
         val uri = item.displayUri
@@ -198,7 +414,7 @@ private fun EmbeddedPreviewFrame(
 
     Box(
         modifier = Modifier
-            .padding(horizontal = 44.dp, vertical = 68.dp)
+            .padding(horizontal = 24.dp, vertical = 68.dp)
             .aspectRatio(3f / 2f)
             .graphicsLayer {
                 scaleX = scale
@@ -206,9 +422,9 @@ private fun EmbeddedPreviewFrame(
                 translationX = offset.x
                 translationY = offset.y
             }
-            .clip(RoundedCornerShape(10.dp))
-            .background(StudioSurface)
-            .border(1.dp, StudioBorder, RoundedCornerShape(10.dp)),
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFF0E131B))
+            .border(1.dp, colorScheme.outlineVariant, RoundedCornerShape(16.dp)),
         contentAlignment = Alignment.Center
     ) {
         val bitmap = decodedBitmap
@@ -222,162 +438,168 @@ private fun EmbeddedPreviewFrame(
         } else {
             // Simulated High-Speed Embedded Preview Canvas (3:2 Full-Frame Sensor Aspect Ratio)
             Canvas(modifier = Modifier.fillMaxSize()) {
-            drawRect(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        accentColor.copy(alpha = 0.35f),
-                        Color(0xFF111827),
-                        Color(0xFF070A0F)
-                    ),
-                    center = Offset(size.width * 0.52f, size.height * 0.44f),
-                    radius = size.minDimension * 0.78f
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            accentColor.copy(alpha = 0.35f),
+                            Color(0xFF111827),
+                            Color(0xFF070A0F)
+                        ),
+                        center = Offset(size.width * 0.52f, size.height * 0.44f),
+                        radius = size.minDimension * 0.78f
+                    )
                 )
-            )
 
-            // Rule-of-thirds subtle studio composition lines
-            val thirdW = size.width / 3f
-            val thirdH = size.height / 3f
-            val gridColor = Color.White.copy(alpha = 0.07f)
+                // Rule-of-thirds subtle studio composition lines
+                val thirdW = size.width / 3f
+                val thirdH = size.height / 3f
+                val gridColor = Color.White.copy(alpha = 0.08f)
 
-            for (i in 1..2) {
-                drawLine(
-                    color = gridColor,
-                    start = Offset(thirdW * i, 0f),
-                    end = Offset(thirdW * i, size.height),
-                    strokeWidth = 1f
+                for (i in 1..2) {
+                    drawLine(
+                        color = gridColor,
+                        start = Offset(thirdW * i, 0f),
+                        end = Offset(thirdW * i, size.height),
+                        strokeWidth = 1f
+                    )
+                    drawLine(
+                        color = gridColor,
+                        start = Offset(0f, thirdH * i),
+                        end = Offset(size.width, thirdH * i),
+                        strokeWidth = 1f
+                    )
+                }
+
+                // Simulated subject geometry & rim lighting
+                val center = Offset(size.width * 0.5f, size.height * 0.48f)
+                drawCircle(
+                    color = accentColor.copy(alpha = 0.22f),
+                    radius = size.minDimension * 0.26f,
+                    center = center
                 )
-                drawLine(
-                    color = gridColor,
-                    start = Offset(0f, thirdH * i),
-                    end = Offset(size.width, thirdH * i),
-                    strokeWidth = 1f
+                drawCircle(
+                    color = accentColor.copy(alpha = 0.65f),
+                    radius = size.minDimension * 0.26f,
+                    center = center,
+                    style = Stroke(width = 2f)
                 )
-            }
 
-            // Simulated subject geometry & rim lighting
-            val center = Offset(size.width * 0.5f, size.height * 0.48f)
-            drawCircle(
-                color = accentColor.copy(alpha = 0.22f),
-                radius = size.minDimension * 0.26f,
-                center = center
-            )
-            drawCircle(
-                color = accentColor.copy(alpha = 0.65f),
-                radius = size.minDimension * 0.26f,
-                center = center,
-                style = Stroke(width = 2f)
-            )
-
-            // AF Focus Point Box (Eye-AF simulation)
-            val afBoxSize = Size(44f, 44f)
-            val afTopLeft = Offset(center.x - 22f, center.y - 36f)
-            drawRect(
-                color = Color(0xFF10B981).copy(alpha = 0.85f),
-                topLeft = afTopLeft,
-                size = afBoxSize,
-                style = Stroke(width = 2f)
-            )
+                // AF Focus Point Box (Eye-AF simulation)
+                val afBoxSize = Size(44f, 44f)
+                val afTopLeft = Offset(center.x - 22f, center.y - 36f)
+                drawRect(
+                    color = semantic.success.copy(alpha = 0.9f),
+                    topLeft = afTopLeft,
+                    size = afBoxSize,
+                    style = Stroke(width = 2f)
+                )
             }
         }
 
         // Center Status / File Overlay inside the frame
         when (val status = item.transferStatus) {
             is TransferStatus.Transferring -> {
-                Column(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(StudioBackground.copy(alpha = 0.86f))
-                        .border(1.dp, StudioPrimary.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
-                        .padding(horizontal = 24.dp, vertical = 18.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+                    tonalElevation = 4.dp
                 ) {
-                    Text(
-                        text = "RECEIVING RAW STREAM • ${status.progressPercent}%",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace,
-                        color = StudioPrimary
-                    )
-                    LinearProgressIndicator(
-                        progress = { status.progress.coerceIn(0f, 1f) },
-                        modifier = Modifier
-                            .width(220.dp)
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(3.dp)),
-                        color = StudioPrimary,
-                        trackColor = StudioBorder
-                    )
-                    Text(
-                        text = "Extracting embedded JPEG preview from TIFF byte offset...",
-                        fontSize = 11.sp,
-                        color = StudioTextSecondary
-                    )
+                    Column(
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.viewer_receiving_raw, status.progressPercent),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace,
+                            color = colorScheme.primary
+                        )
+                        LinearProgressIndicator(
+                            progress = { status.progress.coerceIn(0f, 1f) },
+                            modifier = Modifier
+                                .width(220.dp)
+                                .height(6.dp)
+                                .clip(CircleShape),
+                            color = colorScheme.primary,
+                            trackColor = colorScheme.surfaceContainerHighest
+                        )
+                        Text(
+                            text = stringResource(Res.string.viewer_extracting_preview),
+                            fontSize = 11.sp,
+                            color = colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
 
             TransferStatus.Completed -> {
-                // Corner Watermark showing embedded JPEG pipeline status
+                // Corner Watermark showing embedded JPEG pipeline status (always over photo canvas)
                 Column(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
-                        .padding(14.dp),
+                        .padding(14.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.Black.copy(alpha = 0.52f))
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
                         text = item.fileName,
-                        fontSize = 15.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Monospace,
-                        color = StudioTextPrimary.copy(alpha = 0.9f)
+                        color = Color.White.copy(alpha = 0.94f)
                     )
                     Text(
                         text = if (item.isRaw) {
-                            "Embedded Full-Size Preview JPEG • Extracted in 18ms (Zero Bayer Demosaic)"
+                            stringResource(Res.string.viewer_raw_extracted)
                         } else {
-                            "Direct Full-Resolution JPEG • Decoded in 12ms"
+                            stringResource(Res.string.viewer_jpg_decoded)
                         },
                         fontSize = 10.sp,
-                        color = StudioSecondary
+                        color = Color(0xFF6EE7B7)
                     )
                 }
             }
 
             is TransferStatus.Failed -> {
-                Column(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(StudioBackground.copy(alpha = 0.9f))
-                        .border(1.dp, StudioDanger.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
-                        .padding(horizontal = 24.dp, vertical = 18.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
+                    tonalElevation = 4.dp
                 ) {
-                    Text(
-                        text = "TRANSFER INTERRUPTED",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = StudioDanger
-                    )
-                    Text(
-                        text = status.reason,
-                        fontSize = 11.sp,
-                        color = StudioTextSecondary
-                    )
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(StudioDanger.copy(alpha = 0.2f))
-                            .border(1.dp, StudioDanger, RoundedCornerShape(6.dp))
-                            .clickable(onClick = onRetry)
-                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                    Column(
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = "Retry FTP Ingestion",
-                            fontSize = 11.sp,
+                            text = stringResource(Res.string.viewer_transfer_interrupted),
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = StudioDanger
+                            color = semantic.danger
                         )
+                        Text(
+                            text = status.reason,
+                            fontSize = 11.sp,
+                            color = colorScheme.onSurfaceVariant
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(semantic.dangerContainer)
+                                .clickable(onClick = onRetry)
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.viewer_retry_ftp),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = semantic.onDangerContainer
+                            )
+                        }
                     }
                 }
             }
@@ -394,30 +616,41 @@ private fun ViewerTopHudBar(
     onUpdateRating: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val semantic = AirTetherThemeTokens.semanticColors
+
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Left: Format + Zoom Scale Pill + Gesture Hint
+        // Left: Zoom Scale Pill + Gesture Hint
         Row(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             val zoomPercent = (scale * 100).roundToInt()
-            val zoomText = if (scale > 1.05f) "ZOOM ${zoomPercent}% (1:1)" else "FIT (100%)"
+            val zoomText = if (scale > 1.05f) {
+                stringResource(Res.string.viewer_zoom_percent, zoomPercent)
+            } else {
+                stringResource(Res.string.viewer_zoom_fit_label)
+            }
 
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(StudioSurface.copy(alpha = 0.88f))
-                    .border(
-                        width = 1.dp,
-                        color = if (scale > 1.05f) StudioPrimary else StudioBorder,
-                        shape = RoundedCornerShape(8.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (scale > 1.05f) {
+                            colorScheme.primaryContainer
+                        } else {
+                            colorScheme.surfaceContainerHigh.copy(alpha = 0.90f)
+                        }
                     )
                     .clickable(onClick = onResetZoom)
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -426,62 +659,61 @@ private fun ViewerTopHudBar(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Monospace,
-                    color = if (scale > 1.05f) StudioPrimary else StudioTextPrimary
+                    color = if (scale > 1.05f) colorScheme.onPrimaryContainer else colorScheme.onSurface
                 )
                 if (scale > 1.05f) {
                     Text(
-                        text = "• RESET",
+                        text = stringResource(Res.string.viewer_zoom_reset),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = StudioTextSecondary
+                        color = colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                     )
                 }
             }
 
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(StudioSurface.copy(alpha = 0.78f))
-                    .border(1.dp, StudioBorder, RoundedCornerShape(8.dp))
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                    .clip(CircleShape)
+                    .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.86f))
+                    .padding(horizontal = 12.dp, vertical = 7.dp)
             ) {
                 Text(
                     text = if (isLiveFollowEnabled) {
-                        "Double-tap for 1:1 zoom (auto-pauses Live Follow)"
+                        stringResource(Res.string.viewer_hint_double_tap)
                     } else {
-                        "Live Follow Paused • Inspecting ${item.fileName}"
+                        stringResource(Res.string.viewer_hint_paused, item.fileName)
                     },
                     fontSize = 11.sp,
-                    color = StudioTextSecondary
+                    color = colorScheme.onSurfaceVariant
                 )
             }
         }
 
-        // Right: Quick Field Culling Star Rating Bar
+        // Right: Quick Field Culling Star Rating Pill
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .background(StudioSurface.copy(alpha = 0.88f))
-                .border(1.dp, StudioBorder, RoundedCornerShape(8.dp))
-                .padding(horizontal = 10.dp, vertical = 5.dp),
+                .padding(start = 8.dp)
+                .clip(CircleShape)
+                .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.90f))
+                .padding(horizontal = 12.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
-                text = "RATE",
+                text = stringResource(Res.string.viewer_rate_label),
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
-                color = StudioTextSecondary,
+                color = colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(end = 4.dp)
             )
             for (star in 1..5) {
                 val filled = star <= item.rating
                 Text(
                     text = if (filled) "★" else "☆",
-                    fontSize = 15.sp,
-                    color = if (filled) StudioWarning else StudioTextSecondary,
+                    fontSize = 16.sp,
+                    color = if (filled) semantic.warning else colorScheme.onSurfaceVariant,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(CircleShape)
                         .clickable { onUpdateRating(star) }
                         .padding(horizontal = 3.dp)
                 )
@@ -495,63 +727,66 @@ private fun FloatingExifBar(
     item: TetherMediaItem,
     modifier: Modifier = Modifier
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val semantic = AirTetherThemeTokens.semanticColors
     val exif: ExifMetadata? = item.exifMetadata
 
-    Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(StudioSurface.copy(alpha = 0.94f))
-            .border(1.dp, StudioBorder, RoundedCornerShape(14.dp))
-            .padding(horizontal = 18.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    Surface(
+        modifier = modifier,
+        shape = CircleShape,
+        color = colorScheme.surfaceContainerHigh.copy(alpha = 0.88f),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.55f)),
+        tonalElevation = 2.dp,
+        shadowElevation = 2.dp
     ) {
-        // Camera Model
-        ExifMetricColumn(
-            label = "CAMERA",
-            value = exif?.cameraModel ?: "Unknown Body"
-        )
+        Row(
+            modifier = Modifier
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            ExifMetricColumn(
+                label = stringResource(Res.string.exif_camera),
+                value = exif?.cameraModel ?: stringResource(Res.string.exif_unknown_body)
+            )
 
-        ExifVerticalDivider()
+            ExifVerticalDivider()
 
-        // Focal Length
-        ExifMetricColumn(
-            label = "FOCAL",
-            value = exif?.focalLength ?: "--"
-        )
+            ExifMetricColumn(
+                label = stringResource(Res.string.exif_focal),
+                value = exif?.focalLength ?: "--"
+            )
 
-        ExifVerticalDivider()
+            ExifVerticalDivider()
 
-        // Aperture
-        ExifMetricColumn(
-            label = "APERTURE",
-            value = exif?.aperture ?: "--"
-        )
+            ExifMetricColumn(
+                label = stringResource(Res.string.exif_aperture),
+                value = exif?.aperture ?: "--"
+            )
 
-        ExifVerticalDivider()
+            ExifVerticalDivider()
 
-        // Shutter Speed
-        ExifMetricColumn(
-            label = "SHUTTER",
-            value = exif?.shutterSpeed ?: "--"
-        )
+            ExifMetricColumn(
+                label = stringResource(Res.string.exif_shutter),
+                value = exif?.shutterSpeed ?: "--"
+            )
 
-        ExifVerticalDivider()
+            ExifVerticalDivider()
 
-        // ISO
-        ExifMetricColumn(
-            label = "ISO",
-            value = exif?.iso?.let { "ISO $it" } ?: "--"
-        )
+            ExifMetricColumn(
+                label = stringResource(Res.string.exif_iso),
+                value = exif?.iso?.let { "ISO $it" } ?: "--"
+            )
 
-        ExifVerticalDivider()
+            ExifVerticalDivider()
 
-        // File Format + Size
-        ExifMetricColumn(
-            label = "ASSET",
-            value = "${item.formatBadge} (${item.formattedFileSize})",
-            valueColor = if (item.isRaw) StudioWarning else StudioPrimary
-        )
+            ExifMetricColumn(
+                label = stringResource(Res.string.exif_asset),
+                value = "${item.formatBadge} (${item.formattedFileSize})",
+                valueColor = if (item.isRaw) semantic.warning else colorScheme.primary
+            )
+        }
     }
 }
 
@@ -559,8 +794,9 @@ private fun FloatingExifBar(
 private fun ExifMetricColumn(
     label: String,
     value: String,
-    valueColor: Color = StudioTextPrimary
+    valueColor: Color = MaterialTheme.colorScheme.onSurface
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     Column(
         horizontalAlignment = Alignment.Start,
         verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -570,7 +806,7 @@ private fun ExifMetricColumn(
             fontSize = 9.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.6.sp,
-            color = StudioTextSecondary
+            color = colorScheme.onSurfaceVariant
         )
         Text(
             text = value,
@@ -586,9 +822,9 @@ private fun ExifMetricColumn(
 private fun ExifVerticalDivider() {
     Box(
         modifier = Modifier
-            .height(26.dp)
+            .height(24.dp)
             .width(1.dp)
-            .background(StudioBorder)
+            .background(MaterialTheme.colorScheme.outlineVariant)
     )
 }
 
@@ -596,6 +832,7 @@ private fun ExifVerticalDivider() {
 private fun EmptyViewerPlaceholder(
     modifier: Modifier = Modifier
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     Box(
         modifier = modifier,
         contentAlignment = Alignment.Center
@@ -608,18 +845,17 @@ private fun EmptyViewerPlaceholder(
                 modifier = Modifier
                     .size(12.dp)
                     .clip(CircleShape)
-                    .background(StudioPrimary)
+                    .background(colorScheme.primary)
             )
             Text(
-                text = "Waiting for incoming camera transfer on FTP Port 2121...",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                color = StudioTextPrimary
+                text = stringResource(Res.string.viewer_empty_title),
+                style = MaterialTheme.typography.titleSmall,
+                color = colorScheme.onSurface
             )
             Text(
-                text = "Release the camera shutter or click '+ Simulate FTP Shot' in the top bar.",
-                fontSize = 12.sp,
-                color = StudioTextSecondary
+                text = stringResource(Res.string.viewer_empty_subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = colorScheme.onSurfaceVariant
             )
         }
     }
@@ -630,6 +866,8 @@ private fun LiveViewViewport(
     frame: LiveViewFramePacket?,
     modifier: Modifier = Modifier
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val semantic = AirTetherThemeTokens.semanticColors
     val bitmap = remember(frame?.jpegBytes) {
         frame?.jpegBytes?.let { decodeImageBitmap(it) }
     }
@@ -655,18 +893,18 @@ private fun LiveViewViewport(
                     modifier = Modifier
                         .size(12.dp)
                         .clip(CircleShape)
-                        .background(StudioDanger)
+                        .background(semantic.danger)
                 )
                 Text(
-                    text = "Starting Nikon PTP LiveView stream...",
+                    text = stringResource(Res.string.liveview_starting),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
-                    color = StudioTextPrimary
+                    color = Color.White
                 )
                 Text(
-                    text = "Waiting for GetLiveViewImage (0x9203) JPEG frames.",
+                    text = stringResource(Res.string.liveview_waiting),
                     fontSize = 12.sp,
-                    color = StudioTextSecondary
+                    color = Color.White.copy(alpha = 0.72f)
                 )
             }
         }
@@ -676,9 +914,8 @@ private fun LiveViewViewport(
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .padding(16.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(StudioSurface.copy(alpha = 0.85f))
-                .border(1.dp, StudioDanger.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                .clip(CircleShape)
+                .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.90f))
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -687,19 +924,19 @@ private fun LiveViewViewport(
                 modifier = Modifier
                     .size(8.dp)
                     .clip(CircleShape)
-                    .background(StudioDanger)
+                    .background(semantic.danger)
             )
             val resLabel = if (frame != null && frame.width > 0 && frame.height > 0) {
-                "LIVE VIEW • ${frame.width}×${frame.height}"
+                stringResource(Res.string.liveview_badge_res, frame.width, frame.height)
             } else {
-                "LIVE VIEW"
+                stringResource(Res.string.liveview_badge)
             }
             Text(
                 text = resLabel,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Monospace,
-                color = StudioTextPrimary
+                color = colorScheme.onSurface
             )
         }
     }

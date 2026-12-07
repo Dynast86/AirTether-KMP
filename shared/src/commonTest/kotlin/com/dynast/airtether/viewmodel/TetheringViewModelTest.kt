@@ -231,6 +231,32 @@ class TetheringViewModelTest {
         assertTrue(viewModel.uiState.value.driveSyncSettings.includeRaw)
         assertFalse(viewModel.uiState.value.driveSyncSettings.includeJpg)
     }
+
+    @Test
+    fun themeModeAndDynamicColorIntentsUpdateState() {
+        val viewModel = createTestViewModel()
+
+        assertEquals(com.dynast.airtether.model.ThemeMode.SYSTEM, viewModel.uiState.value.themeMode)
+        assertTrue(viewModel.uiState.value.isDynamicColorEnabled)
+
+        viewModel.onIntent(TetheringIntent.SetThemeMode(com.dynast.airtether.model.ThemeMode.LIGHT))
+        assertEquals(com.dynast.airtether.model.ThemeMode.LIGHT, viewModel.uiState.value.themeMode)
+
+        viewModel.onIntent(TetheringIntent.SetThemeMode(com.dynast.airtether.model.ThemeMode.DARK))
+        assertEquals(com.dynast.airtether.model.ThemeMode.DARK, viewModel.uiState.value.themeMode)
+
+        viewModel.onIntent(TetheringIntent.ToggleDynamicColor)
+        assertFalse(viewModel.uiState.value.isDynamicColorEnabled)
+
+        viewModel.onIntent(TetheringIntent.ToggleDynamicColor)
+        assertTrue(viewModel.uiState.value.isDynamicColorEnabled)
+
+        assertEquals(com.dynast.airtether.model.AppLanguage.SYSTEM, viewModel.uiState.value.appLanguage)
+        viewModel.onIntent(TetheringIntent.SetAppLanguage(com.dynast.airtether.model.AppLanguage.ENGLISH))
+        assertEquals(com.dynast.airtether.model.AppLanguage.ENGLISH, viewModel.uiState.value.appLanguage)
+        viewModel.onIntent(TetheringIntent.SetAppLanguage(com.dynast.airtether.model.AppLanguage.KOREAN))
+        assertEquals(com.dynast.airtether.model.AppLanguage.KOREAN, viewModel.uiState.value.appLanguage)
+    }
 }
 
 private class FakePtpSessionManager : com.dynast.airtether.domain.port.PtpSessionManager {

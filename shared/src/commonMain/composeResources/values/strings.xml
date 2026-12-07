@@ -1,0 +1,117 @@
+<resources>
+    <string name="app_name">AirTether</string>
+
+    <!-- Top Bar -->
+    <string name="session_label">SESSION</string>
+    <string name="dialog_wifi_ptp_title">Connect Wi-Fi PTP / Virtual Phone Cam</string>
+    <string name="dialog_wifi_ptp_desc">Enter Nikon camera or Phone Virtual Camera IP address on the same Wi-Fi.</string>
+    <string name="dialog_wifi_ptp_ip_label">IP Address (e.g. 192.168.0.15)</string>
+    <string name="dialog_wifi_ptp_port_label">PTP/IP Port (default 15740)</string>
+    <string name="dialog_wifi_ptp_connect">Connect &amp; LiveView</string>
+    <string name="dialog_rename_session_title">Rename Session</string>
+    <string name="dialog_rename_session_label">Session Name</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_clear_sample">Clear Sample</string>
+    <string name="action_phone_cam">Phone Cam</string>
+    <string name="action_wifi_ptp">Wi-Fi PTP</string>
+    <string name="status_wifi_ptp_connected">Wi-Fi: %1$s</string>
+    <string name="action_simulate_ftp">+ Simulate FTP</string>
+    <string name="ptp_status_on">PTP: ON</string>
+    <string name="ptp_status_off">PTP: OFF</string>
+    <string name="ftp_status_running">FTP • %1$s:%2$d</string>
+    <string name="ftp_status_starting">FTP STARTING...</string>
+    <string name="ftp_status_stopped">FTP STOPPED</string>
+    <string name="ftp_status_error">FTP ERROR • %1$s</string>
+
+    <!-- Appearance & Theme -->
+    <string name="theme_auto_short">AUTO</string>
+    <string name="theme_light_short">LIGHT</string>
+    <string name="theme_dark_short">DARK</string>
+    <string name="menu_appearance_header">APPEARANCE</string>
+    <string name="theme_system_title">System (Auto)</string>
+    <string name="theme_system_subtitle">Follow OS Dark / Light</string>
+    <string name="theme_light_title">Light Mode</string>
+    <string name="theme_light_subtitle">Bright studio surface</string>
+    <string name="theme_dark_title">Dark Mode</string>
+    <string name="theme_dark_subtitle">Low-glare darkroom</string>
+    <string name="theme_color_harmony_title">Color Harmony</string>
+    <string name="theme_color_harmony_subtitle_android">Android Dynamic Color + Harmony</string>
+    <string name="theme_color_harmony_subtitle_default">Harmonize status accents</string>
+
+    <!-- Compact Floating Nav Dock -->
+    <string name="nav_viewer">Viewer</string>
+    <string name="nav_filmstrip_count">Filmstrip (%1$d)</string>
+    <string name="nav_live_view">LiveView</string>
+
+    <!-- Filmstrip Panel -->
+    <string name="filmstrip_header">FILMSTRIP</string>
+    <string name="filmstrip_ingesting_count">%1$d INGEST</string>
+    <string name="filmstrip_ready_count">%1$d READY</string>
+    <string name="filmstrip_empty_filtered">No photos with ★%1$d+ rating</string>
+    <string name="filmstrip_empty_queue">No photos in queue</string>
+    <string name="action_show_all">Show All</string>
+    <string name="filter_all">ALL</string>
+    <string name="transfer_ingesting_ftp">Ingesting via FTP (Port 2121)...</string>
+    <string name="status_ready">READY</string>
+    <string name="action_retry">RETRY</string>
+    <string name="badge_new">NEW</string>
+
+    <!-- Main Viewer & Floating Toolbar -->
+    <string name="toolbar_live_view_on">LIVE VIEW</string>
+    <string name="toolbar_live_view_off">LIVE</string>
+    <string name="toolbar_shutter">SHUTTER</string>
+    <string name="toolbar_follow_on">FOLLOW</string>
+    <string name="toolbar_follow_paused">PAUSED</string>
+    <string name="toolbar_exif">EXIF</string>
+    <string name="toolbar_zoom_fit">FIT</string>
+    <string name="toolbar_zoom_1to1">1:1</string>
+    <string name="viewer_receiving_raw">RECEIVING RAW STREAM • %1$d%%</string>
+    <string name="viewer_extracting_preview">Extracting embedded JPEG preview from TIFF byte offset...</string>
+    <string name="viewer_raw_extracted">Embedded Full-Size Preview JPEG • Extracted in 18ms (Zero Bayer Demosaic)</string>
+    <string name="viewer_jpg_decoded">Direct Full-Resolution JPEG • Decoded in 12ms</string>
+    <string name="viewer_transfer_interrupted">TRANSFER INTERRUPTED</string>
+    <string name="viewer_retry_ftp">Retry FTP Ingestion</string>
+    <string name="viewer_zoom_percent">ZOOM %1$d%% (1:1)</string>
+    <string name="viewer_zoom_fit_label">FIT (100%)</string>
+    <string name="viewer_zoom_reset">• RESET</string>
+    <string name="viewer_hint_double_tap">Double-tap for 1:1 zoom</string>
+    <string name="viewer_hint_paused">Paused • %1$s</string>
+    <string name="viewer_rate_label">RATE</string>
+    <string name="exif_camera">CAMERA</string>
+    <string name="exif_unknown_body">Unknown Body</string>
+    <string name="exif_focal">FOCAL</string>
+    <string name="exif_aperture">APERTURE</string>
+    <string name="exif_shutter">SHUTTER</string>
+    <string name="exif_iso">ISO</string>
+    <string name="exif_asset">ASSET</string>
+    <string name="viewer_empty_title">Waiting for incoming camera transfer on FTP Port 2121...</string>
+    <string name="viewer_empty_subtitle">Release the camera shutter or click \'+ Simulate FTP\' in the top bar.</string>
+    <string name="liveview_starting">Starting Nikon PTP LiveView stream...</string>
+    <string name="liveview_waiting">Waiting for GetLiveViewImage (0x9203) JPEG frames.</string>
+    <string name="liveview_badge_res">LIVE VIEW • %1$d×%2$d</string>
+    <string name="liveview_badge">LIVE VIEW</string>
+
+    <!-- Settings Dialog -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_close">Done</string>
+    <string name="settings_section_tethering">TETHERING &amp; VIEWER</string>
+    <string name="settings_live_follow_title">Live Follow</string>
+    <string name="settings_live_follow_subtitle">Auto-select incoming camera shots</string>
+    <string name="settings_exif_hud_title">EXIF Overlay HUD</string>
+    <string name="settings_exif_hud_subtitle">Show camera exposure bar in viewer</string>
+    <string name="settings_section_cloud">CLOUD BACKUP</string>
+    <string name="settings_google_photos_title">Google Photos Sync</string>
+    <string name="settings_google_photos_subtitle">Sign in with Google to auto-upload tethered photos to a dedicated album.</string>
+    <string name="settings_badge_coming_soon">COMING SOON</string>
+    <string name="settings_google_signin_button">Sign in with Google</string>
+    <string name="settings_google_manage_button">Manage Google Account</string>
+    <string name="settings_google_signin_notice">Google OAuth client ID &amp; Photos Library API (appendonly) setup is required to enable cloud upload.</string>
+    <string name="settings_guest_name">AirTether Guest</string>
+    <string name="settings_guest_email">Not signed in</string>
+    <string name="settings_local_badge">Local</string>
+    <string name="settings_language_title">Language</string>
+    <string name="settings_language_system">Auto</string>
+    <string name="settings_language_korean">한국어</string>
+    <string name="settings_language_english">English</string>
+</resources>
