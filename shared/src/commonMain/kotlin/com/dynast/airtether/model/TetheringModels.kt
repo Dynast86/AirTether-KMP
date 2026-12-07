@@ -164,6 +164,21 @@ data class TetheringUiState(
                 it is com.dynast.airtether.core.googledrive.sync.DriveUploadStatus.Uploading
         }
 
+    val driveFailedUploadCount: Int
+        get() = driveUploadStatuses.values.count {
+            it is com.dynast.airtether.core.googledrive.sync.DriveUploadStatus.Failed
+        }
+
+    val selectedDriveUploadStatus: com.dynast.airtether.core.googledrive.sync.DriveUploadStatus?
+        get() = selectedItem?.id?.let { driveUploadStatuses[it] }
+
+    val latestDriveUploadError: String?
+        get() = (selectedDriveUploadStatus as? com.dynast.airtether.core.googledrive.sync.DriveUploadStatus.Failed)?.reason
+            ?: driveUploadStatuses.values
+                .filterIsInstance<com.dynast.airtether.core.googledrive.sync.DriveUploadStatus.Failed>()
+                .lastOrNull()
+                ?.reason
+
     val hasMockItems: Boolean
         get() = items.any { it.id.startsWith("mock-") || it.id.startsWith("item_") }
 }

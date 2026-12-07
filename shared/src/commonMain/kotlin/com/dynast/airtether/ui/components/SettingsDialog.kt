@@ -55,8 +55,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -88,6 +90,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.dynast.airtether.core.googledrive.auth.GoogleAuthState
 import com.dynast.airtether.core.googledrive.sync.DriveSyncSettings
+import com.dynast.airtether.core.googledrive.sync.DriveUploadStatus
 import com.dynast.airtether.model.AppLanguage
 import com.dynast.airtether.model.ThemeMode
 import com.dynast.airtether.model.UserProfile
@@ -220,6 +223,9 @@ fun AirTetherSettingsDialog(
     driveSyncSettings: DriveSyncSettings = DriveSyncSettings(),
     driveUploadedCount: Int = 0,
     driveActiveUploadCount: Int = 0,
+    driveFailedUploadCount: Int = 0,
+    selectedDriveUploadStatus: DriveUploadStatus? = null,
+    latestDriveUploadError: String? = null,
     isGoogleOAuthConfigured: Boolean = false,
     hasSelectedCompletedItem: Boolean = false,
     onSetThemeMode: (ThemeMode) -> Unit,
@@ -742,7 +748,12 @@ fun AirTetherSettingsDialog(
                                 SettingsSwitchRow(
                                     title = "Auto-upload on capture",
                                     subtitle = if (isGoogleSignedIn) {
-                                        "Uploaded: $driveUploadedCount • Queue: $driveActiveUploadCount"
+                                        buildString {
+                                            append("Uploaded: $driveUploadedCount • Queue: $driveActiveUploadCount")
+                                            if (driveFailedUploadCount > 0) {
+                                                append(" • Failed: $driveFailedUploadCount")
+                                            }
+                                        }
                                     } else {
                                         "RAW / JPG 자동 백업 (로그인 후 활성화)"
                                     },
@@ -817,6 +828,74 @@ fun AirTetherSettingsDialog(
                                                 fontWeight = FontWeight.Bold,
                                                 color = semantic.onSuccessContainer
                                             )
+                                        }
+                                    }
+
+                                    when (val status = selectedDriveUploadStatus) {
+                                        is DriveUploadStatus.Queued -> {
+                                            Text(
+                                                text = "대기 중 (Queued)...",
+                                                fontSize = 11.sp,
+                                                color = colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                        is DriveUploadStatus.Uploading -> {
+                                            Column(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Text(
+                                                    text = "업로드 중... ${(status.progress * 100f).toInt().coerceIn(0, 100)}%",
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = colorScheme.primary,
+                                                )
+                                                LinearProgressIndicator(
+                                                    progress = { status.progress.coerceIn(0f, 1f) },
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .height(4.dp)
+                                                        .clip(CircleShape),
+                                                )
+                                            }
+                                        }
+                                        is DriveUploadStatus.Uploaded -> {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .background(semantic.successContainer.copy(alpha = 0.7f))
+                                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                                            ) {
+                                                Text(
+                                                    text = "업로드 완료 (Drive ID: ${status.driveFileId})",
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = semantic.onSuccessContainer,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                        }
+                                        else -> Unit
+                                    }
+
+                                    if (!latestDriveUploadError.isNullOrBlank()) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(colorScheme.errorContainer)
+                                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                                        ) {
+                                            SelectionContainer {
+                                                Text(
+                                                    text = "업로드 실패: $latestDriveUploadError",
+                                                    fontSize = 11.sp,
+                                                    lineHeight = 15.sp,
+                                                    color = colorScheme.onErrorContainer,
+                                                )
+                                            }
                                         }
                                     }
                                 }

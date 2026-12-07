@@ -94,9 +94,13 @@ class GoogleDriveSyncManager(
         scope.launch {
             uploadSemaphore.withPermit {
                 setStatus(itemId, DriveUploadStatus.Uploading(0.02f))
-                val bytes = runCatching { fileReader(localUri) }.getOrNull()
+                val readResult = runCatching { fileReader(localUri) }
+                val bytes = readResult.getOrNull()
                 if (bytes == null) {
-                    setStatus(itemId, DriveUploadStatus.Failed("Could not read local file"))
+                    val detail = readResult.exceptionOrNull()?.message?.let { ": $it" } ?: ""
+                    val reason = "Could not read local file ($localUri)$detail"
+                    println("[GoogleDriveSync] FAILED '$fileName': $reason")
+                    setStatus(itemId, DriveUploadStatus.Failed(reason))
                     return@withPermit
                 }
                 val result = driveClient.uploadFile(
@@ -109,10 +113,13 @@ class GoogleDriveSyncManager(
                 )
                 result.fold(
                     onSuccess = { uploaded ->
+                        println("[GoogleDriveSync] UPLOADED '$fileName' -> id=${uploaded.id}, folderId=${uploaded.folderId}")
                         setStatus(itemId, DriveUploadStatus.Uploaded(uploaded.id))
                     },
                     onFailure = { err ->
-                        setStatus(itemId, DriveUploadStatus.Failed(err.message ?: "Drive upload failed"))
+                        val reason = err.message ?: err::class.simpleName ?: "Drive upload failed"
+                        println("[GoogleDriveSync] FAILED '$fileName': $reason")
+                        setStatus(itemId, DriveUploadStatus.Failed(reason))
                     },
                 )
             }
