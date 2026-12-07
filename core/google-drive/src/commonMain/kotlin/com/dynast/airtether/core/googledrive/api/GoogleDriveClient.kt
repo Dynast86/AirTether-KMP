@@ -2,6 +2,7 @@ package com.dynast.airtether.core.googledrive.api
 
 import com.dynast.airtether.core.googledrive.auth.createDefaultHttpClient
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.onUpload
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
@@ -54,6 +55,7 @@ class GoogleDriveClient(
         val safeSession = sanitizeFolderName(sessionName)
         folderMutex.withLock {
             cachedSessionFolders[safeSession]?.let { return@runCatching it }
+            println("[GoogleDrive] Ensuring session folder '$rootFolderName/$safeSession'...")
             val accessToken = accessTokenProvider().getOrThrow()
             val rootId = cachedRootFolderId ?: findOrCreateFolder(
                 accessToken = accessToken,
@@ -65,7 +67,10 @@ class GoogleDriveClient(
                 accessToken = accessToken,
                 folderName = safeSession,
                 parentId = rootId,
-            ).also { cachedSessionFolders[safeSession] = it }
+            ).also {
+                cachedSessionFolders[safeSession] = it
+                println("[GoogleDrive] Session folder ready: '$rootFolderName/$safeSession' (id=$it)")
+            }
         }
     }
 
@@ -76,6 +81,7 @@ class GoogleDriveClient(
         mimeType: String = mimeTypeForFileName(fileName),
         onProgress: (Float) -> Unit = {},
     ): Result<DriveUploadedFile> = runCatching {
+        println("[GoogleDrive] uploadFile start: name='$fileName', size=${bytes.size} bytes, mimeType=$mimeType, session='$sessionName'")
         val folderId = ensureSessionFolder(sessionName).getOrThrow()
         val accessToken = accessTokenProvider().getOrThrow()
 
@@ -87,6 +93,7 @@ class GoogleDriveClient(
                 mimeType = mimeType,
             )
         )
+        println("[GoogleDrive] Initiating resumable upload session for '$fileName' (folderId=$folderId)...")
         val initResponse = httpClient.post(DRIVE_UPLOAD_ENDPOINT) {
             parameter("uploadType", "resumable")
             header(HttpHeaders.Authorization, "Bearer $accessToken")
@@ -94,11 +101,13 @@ class GoogleDriveClient(
             header("X-Upload-Content-Length", bytes.size.toString())
             setBody(ByteArrayContent(metadataJson.encodeToByteArray(), ContentType.Application.Json))
         }
+        println("[GoogleDrive] Resumable init HTTP ${initResponse.status.value} for '$fileName'")
         if (!initResponse.status.isSuccess()) {
             error("Failed to start Drive upload (${initResponse.status.value}): ${initResponse.bodyAsText()}")
         }
         val uploadSessionUri = initResponse.headers[HttpHeaders.Location]
             ?: error("Google Drive resumable upload did not return a Location header")
+        onProgress(0.05f)
 
         // 2. Upload file in chunks (must be multiples of 256 KiB except final chunk)
         val totalSize = bytes.size
@@ -119,16 +128,24 @@ class GoogleDriveClient(
         var offset = 0
         var lastResponseBody = ""
         while (offset < totalSize) {
+            val chunkOffset = offset
             val endExclusive = minOf(offset + effectiveChunkSize, totalSize)
             val chunk = bytes.copyOfRange(offset, endExclusive)
             val lastByteIndex = endExclusive - 1
             val contentRange = "bytes $offset-$lastByteIndex/$totalSize"
 
+            println("[GoogleDrive] PUT chunk '$fileName': $contentRange (${chunk.size} bytes)...")
             val chunkResponse = httpClient.put(uploadSessionUri) {
                 header("Content-Range", contentRange)
                 setBody(ByteArrayContent(chunk, ContentType.parse(mimeType)))
+                onUpload { bytesSentTotal, _ ->
+                    val sentOverall = (chunkOffset.toLong() + bytesSentTotal).coerceAtMost(totalSize.toLong())
+                    val progress = (sentOverall.toFloat() / totalSize.toFloat()).coerceIn(0.05f, 0.99f)
+                    onProgress(progress)
+                }
             }
             val code = chunkResponse.status.value
+            println("[GoogleDrive] PUT chunk '$fileName' response: HTTP $code")
             if (code == 308) {
                 // Resume Incomplete — chunk accepted, continue with next chunk
                 offset = endExclusive

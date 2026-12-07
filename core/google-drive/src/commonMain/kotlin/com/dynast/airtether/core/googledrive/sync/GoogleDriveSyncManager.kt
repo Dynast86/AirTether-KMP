@@ -90,10 +90,12 @@ class GoogleDriveSyncManager(
             return
         }
 
+        println("[GoogleDriveSync] ENQUEUE '$fileName' (id=$itemId, session='$sessionName', uri=$localUri)")
         setStatus(itemId, DriveUploadStatus.Queued)
         scope.launch {
             uploadSemaphore.withPermit {
                 setStatus(itemId, DriveUploadStatus.Uploading(0.02f))
+                println("[GoogleDriveSync] READING '$fileName' from $localUri...")
                 val readResult = runCatching { fileReader(localUri) }
                 val bytes = readResult.getOrNull()
                 if (bytes == null) {
@@ -103,6 +105,7 @@ class GoogleDriveSyncManager(
                     setStatus(itemId, DriveUploadStatus.Failed(reason))
                     return@withPermit
                 }
+                println("[GoogleDriveSync] READ OK '$fileName' (${bytes.size} bytes), starting Drive upload...")
                 val result = driveClient.uploadFile(
                     sessionName = sessionName,
                     fileName = fileName,
