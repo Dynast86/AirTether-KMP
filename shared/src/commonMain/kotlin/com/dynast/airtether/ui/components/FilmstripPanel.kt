@@ -1,5 +1,17 @@
 package com.dynast.airtether.ui.components
 
+import airtether_kmp.shared.generated.resources.Res
+import airtether_kmp.shared.generated.resources.action_retry
+import airtether_kmp.shared.generated.resources.action_show_all
+import airtether_kmp.shared.generated.resources.badge_new
+import airtether_kmp.shared.generated.resources.filmstrip_empty_filtered
+import airtether_kmp.shared.generated.resources.filmstrip_empty_queue
+import airtether_kmp.shared.generated.resources.filmstrip_header
+import airtether_kmp.shared.generated.resources.filmstrip_ingesting_count
+import airtether_kmp.shared.generated.resources.filmstrip_ready_count
+import airtether_kmp.shared.generated.resources.filter_all
+import airtether_kmp.shared.generated.resources.status_ready
+import airtether_kmp.shared.generated.resources.transfer_ingesting_ftp
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,9 +30,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,28 +46,23 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dynast.airtether.model.ColorLabel
 import com.dynast.airtether.model.CullingFlag
 import com.dynast.airtether.model.TetherMediaItem
 import com.dynast.airtether.model.TransferStatus
+import com.dynast.airtether.ui.layout.LocalExpressiveSpacing
+import com.dynast.airtether.ui.layout.expressiveSegmentedItemShape
+import com.dynast.airtether.ui.theme.AirTetherThemeTokens
 import com.dynast.airtether.ui.util.ImageBitmapCache
-import com.dynast.airtether.ui.theme.StudioBackground
-import com.dynast.airtether.ui.theme.StudioBorder
-import com.dynast.airtether.ui.theme.StudioDanger
-import com.dynast.airtether.ui.theme.StudioPrimary
-import com.dynast.airtether.ui.theme.StudioSecondary
-import com.dynast.airtether.ui.theme.StudioSurface
-import com.dynast.airtether.ui.theme.StudioSurfaceVariant
-import com.dynast.airtether.ui.theme.StudioTextPrimary
-import com.dynast.airtether.ui.theme.StudioTextSecondary
-import com.dynast.airtether.ui.theme.StudioWarning
-import androidx.compose.foundation.shape.CircleShape
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun FilmstripPanel(
@@ -62,107 +71,127 @@ fun FilmstripPanel(
     completedCount: Int,
     transferringCount: Int,
     minRatingFilter: Int,
-    flagFilter: CullingFlag?,
+    flagFilter: CullingFlag? = null,
     onSetRatingFilter: (Int) -> Unit,
-    onSetFlagFilter: (CullingFlag?) -> Unit,
+    onSetFlagFilter: (CullingFlag?) -> Unit = {},
     onSelectItem: (String) -> Unit,
     onUpdateRating: (String, Int, Boolean) -> Unit,
     onRetryTransfer: (String) -> Unit,
+    bottomContentPadding: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val semantic = AirTetherThemeTokens.semanticColors
+    val spacing = LocalExpressiveSpacing.current
+
     Surface(
-        color = StudioSurface,
+        color = colorScheme.surfaceContainer,
         modifier = modifier.fillMaxHeight()
     ) {
         Column(modifier = Modifier.fillMaxHeight()) {
-            // Filmstrip Header
+            // Expressive Pane Header
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(StudioSurfaceVariant.copy(alpha = 0.65f))
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(horizontal = spacing.paneInnerPadding, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "FILMSTRIP QUEUE",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp,
-                    color = StudioTextSecondary
+                    text = stringResource(Res.string.filmstrip_header),
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.8.sp
+                    ),
+                    color = colorScheme.onSurface
                 )
 
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (transferringCount > 0) {
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(colorScheme.primaryContainer)
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.filmstrip_ingesting_count, transferringCount),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(semantic.successContainer)
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    ) {
                         Text(
-                            text = "$transferringCount INGESTING",
+                            text = stringResource(Res.string.filmstrip_ready_count, completedCount),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
-                            color = StudioPrimary
+                            color = semantic.onSuccessContainer
                         )
                     }
-                    Text(
-                        text = "$completedCount READY",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = StudioSecondary
-                    )
                 }
             }
 
-            // Star Rating & Flag Filter Bar
+            // Expressive Connected Segmented Rating & Flag Filter Bar
             RatingFilterBar(
                 minRatingFilter = minRatingFilter,
                 flagFilter = flagFilter,
                 onSelectFilter = onSetRatingFilter,
-                onSelectFlagFilter = onSetFlagFilter
+                onSelectFlagFilter = onSetFlagFilter,
+                modifier = Modifier.padding(horizontal = spacing.paneInnerPadding)
             )
 
-            // LazyColumn Filmstrip List or Empty State
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Expressive Segmented LazyColumn Filmstrip List or Empty State
             if (items.isEmpty()) {
                 val hasActiveFilter = minRatingFilter > 0 || flagFilter != null
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .padding(16.dp),
+                        .padding(spacing.paneInnerPadding),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
                             text = when {
-                                flagFilter == CullingFlag.PICK -> "No Picked photos match filter"
-                                flagFilter == CullingFlag.REJECT -> "No Rejected photos match filter"
-                                minRatingFilter > 0 -> "No photos with ★$minRatingFilter+ rating"
-                                else -> "Waiting for incoming photos"
+                                minRatingFilter > 0 -> stringResource(Res.string.filmstrip_empty_filtered, minRatingFilter)
+                                flagFilter == CullingFlag.PICK -> "No Picked photos"
+                                flagFilter == CullingFlag.REJECT -> "No Rejected photos"
+                                else -> stringResource(Res.string.filmstrip_empty_queue)
                             },
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = StudioTextSecondary
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colorScheme.onSurfaceVariant
                         )
                         if (hasActiveFilter) {
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(StudioPrimary.copy(alpha = 0.16f))
-                                    .border(1.dp, StudioPrimary.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
+                                    .clip(CircleShape)
+                                    .background(colorScheme.primaryContainer)
                                     .clickable {
                                         onSetRatingFilter(0)
                                         if (flagFilter != null) onSetFlagFilter(null)
                                     }
-                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                                    .padding(horizontal = 14.dp, vertical = 7.dp)
                             ) {
                                 Text(
-                                    text = "Show All",
+                                    text = stringResource(Res.string.action_show_all),
                                     fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = StudioPrimary
+                                    fontWeight = FontWeight.Bold,
+                                    color = colorScheme.onPrimaryContainer
                                 )
                             }
                         }
@@ -173,19 +202,29 @@ fun FilmstripPanel(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
-                    contentPadding = PaddingValues(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    contentPadding = PaddingValues(
+                        start = spacing.paneInnerPadding,
+                        end = spacing.paneInnerPadding,
+                        bottom = spacing.paneInnerPadding + bottomContentPadding
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(spacing.listItemGap)
                 ) {
-                    items(
+                    itemsIndexed(
                         items = items,
-                        key = { it.id }
-                    ) { item ->
+                        key = { _, item -> item.id }
+                    ) { index, item ->
                         val isSelected = item.id == selectedItemId
-                        val isLatest = items.firstOrNull()?.id == item.id
+                        val isLatest = index == 0
+                        val itemShape = expressiveSegmentedItemShape(
+                            index = index,
+                            totalCount = items.size,
+                            isSelected = isSelected
+                        )
                         FilmstripItemCard(
                             item = item,
                             isSelected = isSelected,
                             isLatest = isLatest,
+                            shape = itemShape,
                             onClick = { onSelectItem(item.id) },
                             onRatingChange = { star, toggle -> onUpdateRating(item.id, star, toggle) },
                             onRetry = { onRetryTransfer(item.id) }
@@ -203,29 +242,40 @@ private fun RatingFilterBar(
     flagFilter: CullingFlag?,
     onSelectFilter: (Int) -> Unit,
     onSelectFlagFilter: (CullingFlag?) -> Unit,
+    modifier: Modifier = Modifier
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val semantic = AirTetherThemeTokens.semanticColors
+    val allLabel = stringResource(Res.string.filter_all)
+
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(StudioBackground.copy(alpha = 0.5f))
-            .border(width = 1.dp, color = StudioBorder)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp)
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(CircleShape)
+                .background(colorScheme.surfaceContainerHigh)
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             val options = listOf(0, 1, 2, 3, 4, 5)
             options.forEach { rating ->
                 val isSelected = minRatingFilter == rating
-                val accentColor = if (rating == 0) StudioPrimary else StudioWarning
-                val bgColor = if (isSelected) accentColor.copy(alpha = 0.18f) else StudioSurfaceVariant
-                val borderColor = if (isSelected) accentColor.copy(alpha = 0.6f) else StudioBorder
-                val textColor = if (isSelected) accentColor else StudioTextSecondary
+                val bgColor = when {
+                    isSelected && rating == 0 -> colorScheme.primaryContainer
+                    isSelected -> semantic.warningContainer
+                    else -> Color.Transparent
+                }
+                val textColor = when {
+                    isSelected && rating == 0 -> colorScheme.onPrimaryContainer
+                    isSelected -> semantic.onWarningContainer
+                    else -> colorScheme.onSurfaceVariant
+                }
                 val label = when (rating) {
-                    0 -> "ALL"
+                    0 -> allLabel
                     5 -> "★5"
                     else -> "★$rating+"
                 }
@@ -233,14 +283,13 @@ private fun RatingFilterBar(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(5.dp))
+                        .clip(CircleShape)
                         .background(bgColor)
-                        .border(1.dp, borderColor, RoundedCornerShape(5.dp))
                         .clickable {
                             val next = if (isSelected && rating != 0) 0 else rating
                             onSelectFilter(next)
                         }
-                        .padding(vertical = 4.dp),
+                        .padding(vertical = 6.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -255,28 +304,35 @@ private fun RatingFilterBar(
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(CircleShape)
+                .background(colorScheme.surfaceContainerHigh)
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            FlagFilterChip(
-                label = "ALL FLAGS",
+            FlagFilterPill(
+                label = allLabel,
                 selected = flagFilter == null,
-                accentColor = StudioPrimary,
+                selectedBg = colorScheme.primaryContainer,
+                selectedText = colorScheme.onPrimaryContainer,
                 onClick = { onSelectFlagFilter(null) },
                 modifier = Modifier.weight(1f)
             )
-            FlagFilterChip(
+            FlagFilterPill(
                 label = "✓ PICK",
                 selected = flagFilter == CullingFlag.PICK,
-                accentColor = StudioSecondary,
+                selectedBg = semantic.successContainer,
+                selectedText = semantic.onSuccessContainer,
                 onClick = { onSelectFlagFilter(CullingFlag.PICK) },
                 modifier = Modifier.weight(1f)
             )
-            FlagFilterChip(
+            FlagFilterPill(
                 label = "✕ REJECT",
                 selected = flagFilter == CullingFlag.REJECT,
-                accentColor = StudioDanger,
+                selectedBg = semantic.dangerContainer,
+                selectedText = semantic.onDangerContainer,
                 onClick = { onSelectFlagFilter(CullingFlag.REJECT) },
                 modifier = Modifier.weight(1f)
             )
@@ -285,27 +341,28 @@ private fun RatingFilterBar(
 }
 
 @Composable
-private fun FlagFilterChip(
+private fun FlagFilterPill(
     label: String,
     selected: Boolean,
-    accentColor: Color,
+    selectedBg: Color,
+    selectedText: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(5.dp))
-            .background(if (selected) accentColor.copy(alpha = 0.18f) else StudioSurfaceVariant)
-            .border(1.dp, if (selected) accentColor.copy(alpha = 0.6f) else StudioBorder, RoundedCornerShape(5.dp))
+            .clip(CircleShape)
+            .background(if (selected) selectedBg else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(vertical = 3.dp),
+            .padding(vertical = 4.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
             fontSize = 9.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (selected) accentColor else StudioTextSecondary,
+            color = if (selected) selectedText else colorScheme.onSurfaceVariant,
             maxLines = 1
         )
     }
@@ -316,45 +373,52 @@ private fun FilmstripItemCard(
     item: TetherMediaItem,
     isSelected: Boolean,
     isLatest: Boolean,
+    shape: Shape,
     onClick: () -> Unit,
     onRatingChange: (Int, Boolean) -> Unit,
     onRetry: () -> Unit
 ) {
-    val borderColor = when {
-        isSelected -> StudioPrimary
-        item.transferStatus is TransferStatus.Failed -> StudioDanger.copy(alpha = 0.6f)
-        item.transferStatus is TransferStatus.Transferring -> StudioPrimary.copy(alpha = 0.45f)
-        else -> StudioBorder
+    val colorScheme = MaterialTheme.colorScheme
+    val semantic = AirTetherThemeTokens.semanticColors
+
+    val cardBackground = when {
+        isSelected -> colorScheme.primaryContainer
+        item.transferStatus is TransferStatus.Failed -> semantic.dangerContainer.copy(alpha = 0.45f)
+        else -> colorScheme.surfaceContainerLow
     }
-    val borderWidth = if (isSelected) 2.dp else 1.dp
-    val cardBackground = if (isSelected) {
-        StudioSurfaceVariant
+    val primaryTextColor = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurface
+    val secondaryTextColor = if (isSelected) {
+        colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
     } else {
-        StudioBackground.copy(alpha = 0.65f)
+        colorScheme.onSurfaceVariant
+    }
+
+    val borderModifier = when {
+        isSelected -> Modifier.border(1.5.dp, colorScheme.primary, shape)
+        item.transferStatus is TransferStatus.Failed -> Modifier.border(1.dp, semantic.danger.copy(alpha = 0.55f), shape)
+        else -> Modifier
     }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(shape)
             .background(cardBackground)
-            .border(borderWidth, borderColor, RoundedCornerShape(10.dp))
+            .then(borderModifier)
             .clickable(onClick = onClick)
-            .padding(10.dp)
+            .padding(12.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Left: Embedded Preview Thumbnail Box
             ThumbnailPreviewBox(
                 item = item,
                 isLatest = isLatest
             )
 
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(12.dp))
 
-            // Right: File Info + Metadata Summary + Status
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -369,11 +433,13 @@ private fun FilmstripItemCard(
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Monospace,
-                        color = StudioTextPrimary,
+                        color = primaryTextColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
+
+                    Spacer(modifier = Modifier.width(6.dp))
 
                     FormatBadgePill(
                         isRaw = item.isRaw,
@@ -381,24 +447,18 @@ private fun FilmstripItemCard(
                     )
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "${item.formattedFileSize} • ${item.capturedAt}",
-                        fontSize = 11.sp,
-                        color = StudioTextSecondary,
-                        fontFamily = FontFamily.Monospace
-                    )
-                }
+                Text(
+                    text = "${item.formattedFileSize} • ${item.capturedAt}",
+                    fontSize = 11.sp,
+                    color = secondaryTextColor,
+                    fontFamily = FontFamily.Monospace
+                )
 
                 item.exifMetadata?.let { exif ->
                     Text(
                         text = "${exif.focalLength}  ${exif.aperture}  ${exif.shutterSpeed}  ISO ${exif.iso}",
                         fontSize = 10.sp,
-                        color = StudioTextSecondary.copy(alpha = 0.85f),
+                        color = secondaryTextColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -408,7 +468,6 @@ private fun FilmstripItemCard(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // Transfer Progress or Rating / Status Footer
         when (val status = item.transferStatus) {
             is TransferStatus.Transferring -> {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -418,17 +477,17 @@ private fun FilmstripItemCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Ingesting via FTP (Port 2121)...",
+                            text = stringResource(Res.string.transfer_ingesting_ftp),
                             fontSize = 10.sp,
-                            color = StudioPrimary,
-                            fontWeight = FontWeight.Medium
+                            color = colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = "${status.progressPercent}%",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Monospace,
-                            color = StudioPrimary
+                            color = colorScheme.primary
                         )
                     }
                     LinearProgressIndicator(
@@ -436,9 +495,9 @@ private fun FilmstripItemCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(5.dp)
-                            .clip(RoundedCornerShape(3.dp)),
-                        color = StudioPrimary,
-                        trackColor = StudioBorder
+                            .clip(CircleShape),
+                        color = colorScheme.primary,
+                        trackColor = colorScheme.surfaceContainerHighest
                     )
                 }
             }
@@ -449,13 +508,13 @@ private fun FilmstripItemCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Star Rating Culling Row (0..5 with clear button, drag scrub, and wheel scroll)
                     StarRatingControl(
                         rating = item.rating,
                         onRatingChange = onRatingChange,
-                        starFontSize = 13.sp,
+                        starFontSize = 14.sp,
                         compact = true,
                         showAlwaysZeroButton = false,
+                        unfilledColor = secondaryTextColor.copy(alpha = 0.6f),
                     )
 
                     Row(
@@ -468,7 +527,7 @@ private fun FilmstripItemCard(
                                     .size(9.dp)
                                     .clip(CircleShape)
                                     .background(Color(item.colorLabel.colorHex))
-                                    .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+                                    .border(1.dp, colorScheme.surface, CircleShape)
                             )
                         }
                         when (item.flag) {
@@ -477,7 +536,7 @@ private fun FilmstripItemCard(
                                     text = "PICK",
                                     fontSize = 9.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = StudioSecondary
+                                    color = if (isSelected) colorScheme.onPrimaryContainer else semantic.success
                                 )
                             }
                             CullingFlag.REJECT -> {
@@ -485,15 +544,15 @@ private fun FilmstripItemCard(
                                     text = "REJ",
                                     fontSize = 9.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = StudioDanger
+                                    color = semantic.danger
                                 )
                             }
                             CullingFlag.UNFLAGGED -> {
                                 Text(
-                                    text = "READY",
+                                    text = stringResource(Res.string.status_ready),
                                     fontSize = 9.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = StudioTextSecondary
+                                    color = if (isSelected) colorScheme.onPrimaryContainer else semantic.success
                                 )
                             }
                         }
@@ -510,24 +569,23 @@ private fun FilmstripItemCard(
                     Text(
                         text = status.reason,
                         fontSize = 10.sp,
-                        color = StudioDanger,
+                        color = semantic.danger,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(StudioDanger.copy(alpha = 0.18f))
-                            .border(1.dp, StudioDanger.copy(alpha = 0.5f), RoundedCornerShape(4.dp))
+                            .clip(CircleShape)
+                            .background(semantic.dangerContainer)
                             .clickable(onClick = onRetry)
-                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
                         Text(
-                            text = "RETRY",
+                            text = stringResource(Res.string.action_retry),
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
-                            color = StudioDanger
+                            color = semantic.onDangerContainer
                         )
                     }
                 }
@@ -541,6 +599,7 @@ private fun ThumbnailPreviewBox(
     item: TetherMediaItem,
     isLatest: Boolean
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     val accent = Color(item.previewAccentHex)
     val thumbnailBitmap by produceState<ImageBitmap?>(initialValue = null, key1 = item.displayUri) {
         val uri = item.displayUri
@@ -552,17 +611,16 @@ private fun ThumbnailPreviewBox(
     }
     Box(
         modifier = Modifier
-            .size(width = 72.dp, height = 54.dp)
-            .clip(RoundedCornerShape(6.dp))
+            .size(width = 74.dp, height = 56.dp)
+            .clip(RoundedCornerShape(12.dp))
             .background(
                 Brush.linearGradient(
                     colors = listOf(
-                        accent.copy(alpha = 0.38f),
-                        StudioBackground
+                        accent.copy(alpha = 0.42f),
+                        colorScheme.surfaceContainerHighest
                     )
                 )
-            )
-            .border(1.dp, StudioBorder, RoundedCornerShape(6.dp)),
+            ),
         contentAlignment = Alignment.Center
     ) {
         val bitmap = thumbnailBitmap
@@ -579,7 +637,7 @@ private fun ThumbnailPreviewBox(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.ExtraBold,
                 fontFamily = FontFamily.Monospace,
-                color = StudioTextPrimary.copy(alpha = 0.85f)
+                color = colorScheme.onSurface
             )
         }
 
@@ -587,16 +645,16 @@ private fun ThumbnailPreviewBox(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(3.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(StudioPrimary)
-                    .padding(horizontal = 4.dp, vertical = 1.dp)
+                    .padding(4.dp)
+                    .clip(CircleShape)
+                    .background(colorScheme.primary)
+                    .padding(horizontal = 5.dp, vertical = 1.dp)
             ) {
                 Text(
-                    text = "NEW",
+                    text = stringResource(Res.string.badge_new),
                     fontSize = 7.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF04131F)
+                    color = colorScheme.onPrimary
                 )
             }
         }
@@ -608,20 +666,23 @@ private fun FormatBadgePill(
     isRaw: Boolean,
     extension: String
 ) {
-    val badgeColor = if (isRaw) StudioWarning else StudioPrimary
+    val colorScheme = MaterialTheme.colorScheme
+    val semantic = AirTetherThemeTokens.semanticColors
+    val containerColor = if (isRaw) semantic.warningContainer else colorScheme.secondaryContainer
+    val textColor = if (isRaw) semantic.onWarningContainer else colorScheme.onSecondaryContainer
+
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(4.dp))
-            .background(badgeColor.copy(alpha = 0.16f))
-            .border(1.dp, badgeColor.copy(alpha = 0.5f), RoundedCornerShape(4.dp))
-            .padding(horizontal = 5.dp, vertical = 2.dp)
+            .clip(CircleShape)
+            .background(containerColor)
+            .padding(horizontal = 7.dp, vertical = 2.dp)
     ) {
         Text(
             text = if (isRaw) "RAW•$extension" else "JPG",
             fontSize = 9.sp,
             fontWeight = FontWeight.Bold,
             fontFamily = FontFamily.Monospace,
-            color = badgeColor
+            color = textColor
         )
     }
 }

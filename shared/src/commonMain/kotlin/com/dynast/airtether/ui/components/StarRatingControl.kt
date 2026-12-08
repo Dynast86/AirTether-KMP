@@ -8,7 +8,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -19,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -27,18 +29,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.dynast.airtether.ui.theme.StudioBorder
-import com.dynast.airtether.ui.theme.StudioDanger
-import com.dynast.airtether.ui.theme.StudioSurfaceVariant
-import com.dynast.airtether.ui.theme.StudioTextSecondary
-import com.dynast.airtether.ui.theme.StudioWarning
+import com.dynast.airtether.ui.theme.AirTetherThemeTokens
 import kotlin.math.abs
 import kotlin.math.ceil
 
 /**
- * Interactive 0..5 star rating control supporting:
+ * Material 3 Expressive interactive 0..5 star rating control supporting:
  * - Click/tap on stars 1..5 (tapping the active star toggles to 0)
- * - Explicit `0` (clear) button to remove the rating
+ * - Explicit `0` / `✕` button to remove the rating
  * - Horizontal drag/scrub across stars (drag left past star 1 to set 0)
  * - Mouse wheel / trackpad scroll to increment (+1) or decrement (-1) between 0 and 5
  */
@@ -46,14 +44,18 @@ import kotlin.math.ceil
 fun StarRatingControl(
     rating: Int,
     onRatingChange: (rating: Int, toggleIfSame: Boolean) -> Unit,
-    starFontSize: TextUnit = 15.sp,
+    starFontSize: TextUnit = 16.sp,
     compact: Boolean = false,
     showAlwaysZeroButton: Boolean = !compact,
+    unfilledColor: Color? = null,
     modifier: Modifier = Modifier,
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val semantic = AirTetherThemeTokens.semanticColors
     val latestRating by rememberUpdatedState(rating.coerceIn(0, 5))
     val latestOnRatingChange by rememberUpdatedState(onRatingChange)
     var starsRowWidthPx by remember { mutableIntStateOf(0) }
+    val resolvedUnfilledColor = unfilledColor ?: colorScheme.onSurfaceVariant.copy(alpha = if (compact) 0.6f else 0.78f)
 
     Row(
         modifier = modifier
@@ -83,30 +85,30 @@ fun StarRatingControl(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 4.dp)
     ) {
-        // Explicit 0 / Clear rating button
+        // Explicit 0 / Clear rating pill
         if (showAlwaysZeroButton || latestRating > 0) {
-            val isZeroActive = latestRating == 0
+            val hasRating = latestRating > 0
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(CircleShape)
                     .background(
-                        if (!isZeroActive) StudioDanger.copy(alpha = 0.14f) else StudioSurfaceVariant
+                        if (hasRating) semantic.dangerContainer else colorScheme.surfaceContainerHighest
                     )
                     .border(
                         width = 1.dp,
-                        color = if (!isZeroActive) StudioDanger.copy(alpha = 0.45f) else StudioBorder,
-                        shape = RoundedCornerShape(4.dp)
+                        color = if (hasRating) semantic.danger.copy(alpha = 0.45f) else colorScheme.outlineVariant,
+                        shape = CircleShape
                     )
                     .clickable { latestOnRatingChange(0, false) }
-                    .padding(horizontal = if (compact) 4.dp else 5.dp, vertical = if (compact) 1.dp else 2.dp),
+                    .padding(horizontal = if (compact) 5.dp else 6.dp, vertical = if (compact) 1.dp else 2.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = if (!isZeroActive) "✕" else "0",
+                    text = if (hasRating) "✕" else "0",
                     fontSize = if (compact) 9.sp else 10.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Monospace,
-                    color = if (!isZeroActive) StudioDanger else StudioTextSecondary
+                    color = if (hasRating) semantic.onDangerContainer else colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -138,9 +140,9 @@ fun StarRatingControl(
                 Text(
                     text = if (filled) "★" else "☆",
                     fontSize = starFontSize,
-                    color = if (filled) StudioWarning else StudioTextSecondary.copy(alpha = if (compact) 0.55f else 0.75f),
+                    color = if (filled) semantic.warning else resolvedUnfilledColor,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(CircleShape)
                         .clickable { latestOnRatingChange(star, true) }
                         .padding(horizontal = if (compact) 2.dp else 3.dp)
                 )

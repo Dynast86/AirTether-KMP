@@ -14,25 +14,33 @@ import java.net.NetworkInterface
 
 actual suspend fun loadImageBitmapFromUri(uri: String, maxDimensionPx: Int): ImageBitmap? = withContext(Dispatchers.IO) {
     runCatching {
-        val bitmap = if (uri.startsWith("content://")) {
-            val resolver = AndroidStorageContextHolder.appContext?.contentResolver ?: return@runCatching null
-            val parsedUri = Uri.parse(uri)
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            resolver.openInputStream(parsedUri)?.use { stream ->
-                BitmapFactory.decodeStream(stream, null, bounds)
+        val bitmap = when {
+            uri.startsWith("http://") || uri.startsWith("https://") -> {
+                java.net.URL(uri).openStream().use { stream ->
+                    BitmapFactory.decodeStream(stream)
+                }
             }
-            val decodeOptions = buildDecodeOptions(bounds.outWidth, bounds.outHeight, maxDimensionPx)
-            resolver.openInputStream(parsedUri)?.use { stream ->
-                BitmapFactory.decodeStream(stream, null, decodeOptions)
+            uri.startsWith("content://") -> {
+                val resolver = AndroidStorageContextHolder.appContext?.contentResolver ?: return@runCatching null
+                val parsedUri = Uri.parse(uri)
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                resolver.openInputStream(parsedUri)?.use { stream ->
+                    BitmapFactory.decodeStream(stream, null, bounds)
+                }
+                val decodeOptions = buildDecodeOptions(bounds.outWidth, bounds.outHeight, maxDimensionPx)
+                resolver.openInputStream(parsedUri)?.use { stream ->
+                    BitmapFactory.decodeStream(stream, null, decodeOptions)
+                }
             }
-        } else {
-            val path = uri.removePrefix("file://")
-            val file = File(path)
-            if (!file.exists() || !file.isFile) return@runCatching null
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(file.absolutePath, bounds)
-            val decodeOptions = buildDecodeOptions(bounds.outWidth, bounds.outHeight, maxDimensionPx)
-            BitmapFactory.decodeFile(file.absolutePath, decodeOptions)
+            else -> {
+                val path = uri.removePrefix("file://")
+                val file = File(path)
+                if (!file.exists() || !file.isFile) return@runCatching null
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(file.absolutePath, bounds)
+                val decodeOptions = buildDecodeOptions(bounds.outWidth, bounds.outHeight, maxDimensionPx)
+                BitmapFactory.decodeFile(file.absolutePath, decodeOptions)
+            }
         }
         bitmap?.asImageBitmap()
     }.getOrNull()

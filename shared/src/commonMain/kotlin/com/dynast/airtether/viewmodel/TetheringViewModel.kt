@@ -2,18 +2,22 @@ package com.dynast.airtether.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.dynast.airtether.core.googledrive.auth.GoogleDriveAuthManager
+import com.dynast.airtether.core.googledrive.sync.GoogleDriveSyncManager
 import com.dynast.airtether.domain.port.CullingRepository
 import com.dynast.airtether.domain.port.IngestService
 import com.dynast.airtether.domain.port.PhotoStorage
 import com.dynast.airtether.domain.port.PtpSessionManager
 import com.dynast.airtether.domain.port.RawPreviewExtractor
 import com.dynast.airtether.ingest.FtpHostController
+import com.dynast.airtether.model.AppLanguage
 import com.dynast.airtether.model.ColorLabel
 import com.dynast.airtether.model.CullingFlag
 import com.dynast.airtether.model.ExifMetadata
 import com.dynast.airtether.model.ServerStatus
 import com.dynast.airtether.model.TetherMediaItem
 import com.dynast.airtether.model.TetheringUiState
+import com.dynast.airtether.model.ThemeMode
 import com.dynast.airtether.model.TransferStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -65,6 +69,15 @@ sealed interface TetheringIntent {
     data object ToggleLiveView : TetheringIntent
     data object TriggerPtpShutter : TetheringIntent
     data class ConnectWifiPtp(val host: String, val port: Int = 15740) : TetheringIntent
+    data object SignInGoogleDrive : TetheringIntent
+    data object SignOutGoogleDrive : TetheringIntent
+    data object ToggleDriveAutoUpload : TetheringIntent
+    data class UpdateDriveFormatFilter(val includeRaw: Boolean, val includeJpg: Boolean) : TetheringIntent
+    data class UploadItemToDrive(val itemId: String) : TetheringIntent
+    data class UploadRatedItemsToDrive(val minRating: Int = 1) : TetheringIntent
+    data class SetThemeMode(val mode: ThemeMode) : TetheringIntent
+    data object ToggleDynamicColor : TetheringIntent
+    data class SetAppLanguage(val language: AppLanguage) : TetheringIntent
 }
 
 /**
@@ -94,6 +107,8 @@ class TetheringViewModel(
     private val ptpSessionManager: PtpSessionManager? = null,
     private val ptpIngestionEvents: Flow<IngestionEvent>? = null,
     private val onConnectWifiPtp: (suspend (host: String, port: Int) -> Result<Unit>)? = null,
+    private val googleDriveAuthManager: GoogleDriveAuthManager? = null,
+    private val googleDriveSyncManager: GoogleDriveSyncManager? = null,
 ) : ViewModel() {
 
     private val scope: CoroutineScope = coroutineScope ?: runCatching {
@@ -118,6 +133,7 @@ class TetheringViewModel(
         observeIngestionPipeline()
         observeExternalIngestService()
         observePtpSession()
+        observeGoogleDrive()
         if (autoSimulateInitialTransfer && seedMockItems) {
             simulateInitialActiveTransfer()
         }
@@ -165,7 +181,117 @@ class TetheringViewModel(
             TetheringIntent.ToggleLiveView -> handleToggleLiveView()
             TetheringIntent.TriggerPtpShutter -> handleTriggerPtpShutter()
             is TetheringIntent.ConnectWifiPtp -> handleConnectWifiPtp(intent.host, intent.port)
+            TetheringIntent.SignInGoogleDrive -> handleSignInGoogleDrive()
+            TetheringIntent.SignOutGoogleDrive -> handleSignOutGoogleDrive()
+            TetheringIntent.ToggleDriveAutoUpload -> handleToggleDriveAutoUpload()
+            is TetheringIntent.UpdateDriveFormatFilter -> {
+                googleDriveSyncManager?.updateFormatFilter(
+                    includeRaw = intent.includeRaw,
+                    includeJpg = intent.includeJpg,
+                )
+            }
+            is TetheringIntent.UploadItemToDrive -> handleUploadItemToDrive(intent.itemId)
+            is TetheringIntent.UploadRatedItemsToDrive -> handleUploadRatedItemsToDrive(intent.minRating)
+            is TetheringIntent.SetThemeMode -> _uiState.update { it.copy(themeMode = intent.mode) }
+            TetheringIntent.ToggleDynamicColor -> _uiState.update {
+                it.copy(isDynamicColorEnabled = !it.isDynamicColorEnabled)
+            }
+            is TetheringIntent.SetAppLanguage -> _uiState.update { it.copy(appLanguage = intent.language) }
         }
+    }
+
+    private fun observeGoogleDrive() {
+        val auth = googleDriveAuthManager
+        if (auth != null) {
+            _uiState.update { it.copy(isGoogleOAuthConfigured = auth.isConfigured) }
+            scope.launch { auth.restoreSession() }
+            scope.launch {
+                auth.authState.collect { authState ->
+                    _uiState.update { state ->
+                        val nextProfile = when (authState) {
+                            is com.dynast.airtether.core.googledrive.auth.GoogleAuthState.SignedIn -> {
+                                val email = authState.accountEmail
+                                com.dynast.airtether.model.UserProfile(
+                                    displayName = authState.accountName?.takeIf { it.isNotBlank() }
+                                        ?: email?.substringBefore('@')
+                                        ?: "Google User",
+                                    email = email,
+                                    avatarUrl = authState.avatarUrl,
+                                )
+                            }
+                            com.dynast.airtether.core.googledrive.auth.GoogleAuthState.SignedOut -> {
+                                com.dynast.airtether.model.UserProfile()
+                            }
+                            else -> state.userProfile
+                        }
+                        state.copy(
+                            googleAuthState = authState,
+                            userProfile = nextProfile,
+                        )
+                    }
+                }
+            }
+        }
+        val sync = googleDriveSyncManager ?: return
+        scope.launch {
+            sync.settings.collect { settings ->
+                _uiState.update { it.copy(driveSyncSettings = settings) }
+            }
+        }
+        scope.launch {
+            sync.uploadStatuses.collect { statuses ->
+                _uiState.update { it.copy(driveUploadStatuses = statuses) }
+            }
+        }
+    }
+
+    private fun handleSignInGoogleDrive() {
+        val auth = googleDriveAuthManager ?: return
+        scope.launch {
+            auth.signIn()
+        }
+    }
+
+    private fun handleSignOutGoogleDrive() {
+        val auth = googleDriveAuthManager ?: return
+        scope.launch {
+            auth.signOut()
+            googleDriveSyncManager?.clearStatuses()
+        }
+    }
+
+    private fun handleToggleDriveAutoUpload() {
+        val sync = googleDriveSyncManager ?: return
+        sync.setAutoUploadEnabled(!sync.settings.value.autoUploadEnabled)
+    }
+
+    private fun handleUploadItemToDrive(itemId: String) {
+        val sync = googleDriveSyncManager ?: return
+        val state = _uiState.value
+        val item = state.items.find { it.id == itemId } ?: return
+        if (item.transferStatus !is TransferStatus.Completed) return
+        sync.enqueueUpload(
+            itemId = item.id,
+            sessionName = state.sessionName,
+            fileName = item.fileName,
+            localUri = item.localUri,
+        )
+    }
+
+    private fun handleUploadRatedItemsToDrive(minRating: Int) {
+        val sync = googleDriveSyncManager ?: return
+        val state = _uiState.value
+        val threshold = minRating.coerceIn(1, 5)
+        state.items
+            .filter { it.transferStatus is TransferStatus.Completed && it.rating >= threshold }
+            .forEach { item ->
+                sync.enqueueUpload(
+                    itemId = item.id,
+                    sessionName = state.sessionName,
+                    fileName = item.fileName,
+                    localUri = item.localUri,
+                )
+            }
     }
 
     private fun handleConnectWifiPtp(host: String, port: Int) {
@@ -345,6 +471,13 @@ class TetheringViewModel(
                         completedItem?.let { item ->
                             scope.launch { cullingRepository?.upsertItem(item) }
                             extractPreviewAsync(item, event.localUri)
+                            googleDriveSyncManager?.onPhotoIngested(
+                                itemId = item.id,
+                                sessionName = _uiState.value.sessionName,
+                                fileName = item.fileName,
+                                localUri = event.localUri,
+                                isRaw = item.isRaw,
+                            )
                         }
                     }
 
