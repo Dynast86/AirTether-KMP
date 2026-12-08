@@ -23,6 +23,24 @@
     <string name="ftp_status_starting">FTP STARTING...</string>
     <string name="ftp_status_stopped">FTP STOPPED</string>
     <string name="ftp_status_error">FTP ERROR • %1$s</string>
+    <string name="top_bar_demo_on">DEMO • ON ▾</string>
+    <string name="top_bar_demo">DEMO ▾</string>
+    <string name="action_load_sample_session">Load Sample Session</string>
+    <string name="dialog_ftp_guide_title">FTP Server &amp; Camera Setup Guide</string>
+    <string name="ftp_guide_listening">LISTENING • %1$s</string>
+    <string name="ftp_guide_stopped">SERVER STOPPED</string>
+    <string name="ftp_guide_endpoint_info">Host: %1$s   •   Port: %2$d   •   Passive: %3$d</string>
+    <string name="ftp_guide_auth_mode">Auth: Anonymous (any username/password accepted) • Mode: Passive (PASV)</string>
+    <string name="ftp_guide_copied_url">✓ Copied URL</string>
+    <string name="ftp_guide_copy_url">Copy ftp://IP:Port</string>
+    <string name="ftp_guide_copied_ip">✓ Copied IP</string>
+    <string name="ftp_guide_copy_ip">Copy IP Only</string>
+    <string name="ftp_guide_checklist_title">Camera FTP Checklist</string>
+    <string name="ftp_guide_step_1">1. Connect camera and this device to the same Wi-Fi / Hotspot.</string>
+    <string name="ftp_guide_step_2">2. Set FTP Server Host = %1$s, Port = %2$d, Passive Mode = ON.</string>
+    <string name="ftp_guide_step_3">3. Enable Auto Transfer after Shooting (RAW or JPG).</string>
+    <string name="action_stop_ftp_server">Stop FTP Server</string>
+    <string name="action_start_ftp_server">Start FTP Server</string>
 
     <!-- Appearance & Theme -->
     <string name="theme_auto_short">AUTO</string>
@@ -49,9 +67,17 @@
     <string name="filmstrip_ingesting_count">%1$d INGEST</string>
     <string name="filmstrip_ready_count">%1$d READY</string>
     <string name="filmstrip_empty_filtered">No photos with ★%1$d+ rating</string>
+    <string name="filmstrip_empty_picked">No Picked photos</string>
+    <string name="filmstrip_empty_rejected">No Rejected photos</string>
     <string name="filmstrip_empty_queue">No photos in queue</string>
     <string name="action_show_all">Show All</string>
     <string name="filter_all">ALL</string>
+    <string name="filter_flag_pick">✓ PICK</string>
+    <string name="filter_flag_reject">✕ REJECT</string>
+    <string name="badge_flag_pick">PICK</string>
+    <string name="badge_flag_reject">REJ</string>
+    <string name="badge_format_raw">RAW•%1$s</string>
+    <string name="badge_format_jpg">JPG</string>
     <string name="transfer_ingesting_ftp">Ingesting via FTP (Port 2121)...</string>
     <string name="status_ready">READY</string>
     <string name="action_retry">RETRY</string>
@@ -78,12 +104,15 @@
     <string name="viewer_hint_double_tap">Double-tap for 1:1 zoom</string>
     <string name="viewer_hint_paused">Paused • %1$s</string>
     <string name="viewer_rate_label">RATE</string>
+    <string name="viewer_flag_pick">✓ P</string>
+    <string name="viewer_flag_reject">✕ X</string>
     <string name="exif_camera">CAMERA</string>
     <string name="exif_unknown_body">Unknown Body</string>
     <string name="exif_focal">FOCAL</string>
     <string name="exif_aperture">APERTURE</string>
     <string name="exif_shutter">SHUTTER</string>
     <string name="exif_iso">ISO</string>
+    <string name="exif_iso_value">ISO %1$d</string>
     <string name="exif_asset">ASSET</string>
     <string name="viewer_empty_title">Waiting for incoming camera transfer on FTP Port 2121...</string>
     <string name="viewer_empty_subtitle">Release the camera shutter or click \'+ Simulate FTP\' in the top bar.</string>
@@ -91,6 +120,7 @@
     <string name="liveview_waiting">Waiting for GetLiveViewImage (0x9203) JPEG frames.</string>
     <string name="liveview_badge_res">LIVE VIEW • %1$d×%2$d</string>
     <string name="liveview_badge">LIVE VIEW</string>
+    <string name="cd_nikon_live_view">Nikon PTP LiveView</string>
 
     <!-- Settings Dialog -->
     <string name="settings_title">Settings</string>
@@ -105,8 +135,32 @@
     <string name="settings_google_photos_subtitle">Sign in with Google to auto-upload tethered photos to a dedicated album.</string>
     <string name="settings_badge_coming_soon">COMING SOON</string>
     <string name="settings_google_signin_button">Sign in with Google</string>
+    <string name="settings_google_signing_in">Google Sign-In...</string>
+    <string name="settings_google_signout_button">Google Drive Sign Out</string>
     <string name="settings_google_manage_button">Manage Google Account</string>
     <string name="settings_google_signin_notice">Google OAuth client ID &amp; Photos Library API (appendonly) setup is required to enable cloud upload.</string>
+    <string name="settings_google_oauth_missing">Configure GOOGLE_OAUTH_*_CLIENT_ID in local.properties (docs/GOOGLE_DRIVE_OAUTH_SETUP.md)</string>
+    <string name="settings_google_badge">Google</string>
+    <string name="settings_drive_badge">DRIVE</string>
+    <string name="settings_drive_backup_title">Google Drive Backup</string>
+    <string name="settings_drive_folder_path">My Drive / AirTether / %1$s</string>
+    <string name="settings_drive_badge_auto">AUTO</string>
+    <string name="settings_drive_badge_ready">READY</string>
+    <string name="settings_drive_badge_off">OFF</string>
+    <string name="settings_drive_auto_upload_title">Auto-upload on capture</string>
+    <string name="settings_drive_stats">Uploaded: %1$d • Queue: %2$d</string>
+    <string name="settings_drive_stats_failed"> • Failed: %1$d</string>
+    <string name="settings_drive_auto_upload_signed_out">Auto-backup RAW / JPG (Sign in to enable)</string>
+    <string name="settings_drive_raw_on">RAW: ON</string>
+    <string name="settings_drive_raw_off">RAW: OFF</string>
+    <string name="settings_drive_jpg_on">JPG: ON</string>
+    <string name="settings_drive_jpg_off">JPG: OFF</string>
+    <string name="settings_drive_upload_selected">Upload Selected</string>
+    <string name="settings_drive_upload_rated">Upload ★1+</string>
+    <string name="settings_drive_status_queued">Queued for upload...</string>
+    <string name="settings_drive_status_uploading">Uploading... %1$d%%</string>
+    <string name="settings_drive_status_uploaded">Uploaded (Drive ID: %1$s)</string>
+    <string name="settings_drive_status_failed">Upload failed: %1$s</string>
     <string name="settings_guest_name">AirTether Guest</string>
     <string name="settings_guest_email">Not signed in</string>
     <string name="settings_local_badge">Local</string>
@@ -114,4 +168,5 @@
     <string name="settings_language_system">Auto</string>
     <string name="settings_language_korean">한국어</string>
     <string name="settings_language_english">English</string>
+    <string name="cd_profile_avatar">Profile</string>
 </resources>

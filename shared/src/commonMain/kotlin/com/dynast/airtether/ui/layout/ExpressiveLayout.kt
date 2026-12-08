@@ -14,13 +14,13 @@ enum class MaterialBreakpoint {
     /** < 600dp: Phones in portrait */
     COMPACT,
 
-    /** 600dp..839dp: Large foldables / portrait tablets */
+    /** 600dp ~ 839dp: Large foldables / portrait tablets */
     MEDIUM,
 
-    /** 840dp..1199dp: Landscape tablets */
+    /** 840dp ~ 1199dp: Landscape tablets */
     EXPANDED,
 
-    /** 1200dp..1599dp: Desktop windows / large tablets */
+    /** 1200dp ~ 1599dp: Desktop windows / large tablets */
     LARGE,
 
     /** >= 1600dp: Ultrawide / desktop monitors */
@@ -82,18 +82,7 @@ fun expressiveSpacingFor(breakpoint: MaterialBreakpoint): ExpressiveSpacing = wh
         topBarHeight = 60.dp,
         defaultFilmstripFraction = 0.34f,
     )
-    MaterialBreakpoint.EXPANDED -> ExpressiveSpacing(
-        breakpoint = breakpoint,
-        windowMargin = 24.dp,
-        paneGap = 24.dp,
-        paneCornerRadius = 24.dp,
-        paneInnerPadding = 16.dp,
-        sectionGap = 16.dp,
-        listItemGap = 4.dp,
-        topBarHeight = 64.dp,
-        defaultFilmstripFraction = 0.28f,
-    )
-    MaterialBreakpoint.LARGE -> ExpressiveSpacing(
+    MaterialBreakpoint.EXPANDED, MaterialBreakpoint.LARGE -> ExpressiveSpacing(
         breakpoint = breakpoint,
         windowMargin = 24.dp,
         paneGap = 24.dp,
