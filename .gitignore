@@ -11,5 +11,7 @@ build/
 **/.DS_Store
 **/xcuserdata/
 
-# Local environment config
+# Local environment config & OAuth secrets
 local.properties
+client_secret_*.json
+

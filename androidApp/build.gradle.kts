@@ -1,9 +1,21 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.composeCompiler)
 }
+
+val localProps = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.isFile) {
+        file.inputStream().use { load(it) }
+    }
+}
+val googleOAuthAndroidClientId: String =
+    localProps.getProperty("GOOGLE_OAUTH_ANDROID_CLIENT_ID")
+        ?: System.getenv("GOOGLE_OAUTH_ANDROID_CLIENT_ID")
+        ?: ""
 
 kotlin {
     compilerOptions {
@@ -32,6 +44,7 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1
         versionName = "1.0"
+        resValue("string", "google_oauth_android_client_id", googleOAuthAndroidClientId)
     }
     packaging {
         resources {
@@ -53,5 +66,6 @@ android {
     }
     buildFeatures {
         compose = true
+        resValues = true
     }
 }

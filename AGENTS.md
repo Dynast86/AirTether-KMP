@@ -29,3 +29,9 @@ AirTether is an ultra-fast wireless/wired camera tethering viewer application bu
   - Foreground Service (FTP Port 2121), MediaStore Scoped Storage with IS_PENDING.
 - composeApp/iosMain:
   - iOS-specific photo library export and lifecycle management.
+
+## 5. Git Branching Policy (GitHub Flow)
+- Base Branch: `main` must always remain buildable and tested. Never push unverified feature work directly to `main`.
+- Feature / Fix Branches: Branch off the latest `main` using `feature/<topic>`, `fix/<topic>`, or `chore/<topic>`.
+- Merge Rule: Verify locally (`./gradlew :shared:jvmTest` and target platform builds), merge into `main` via Pull Request, and delete the merged branch to keep branch history clean.
+

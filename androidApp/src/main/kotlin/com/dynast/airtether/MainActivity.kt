@@ -1,6 +1,7 @@
 package com.dynast.airtether
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -12,6 +13,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import com.dynast.airtether.core.googledrive.auth.AndroidGoogleOAuthBridge
+import com.dynast.airtether.core.googledrive.config.AndroidGoogleOAuthContext
 import com.dynast.airtether.domain.port.AndroidStorageContextHolder
 import com.dynast.airtether.ingest.AirTetherRuntime
 import com.dynast.airtether.ingest.AndroidFtpServiceBridge
@@ -32,6 +35,11 @@ class MainActivity : ComponentActivity() {
 
         val appCtx = applicationContext
         AndroidStorageContextHolder.appContext = appCtx
+        AndroidGoogleOAuthContext.appContext = appCtx
+        AndroidGoogleOAuthContext.configuredClientId =
+            getString(R.string.google_oauth_android_client_id).trim()
+        AndroidGoogleOAuthBridge.handleRedirectIntent(intent)
+
         AndroidFtpServiceBridge.onStartService = { port ->
             AirTetherFtpService.start(appCtx, port)
         }
@@ -62,7 +70,7 @@ class MainActivity : ComponentActivity() {
             App(
                 onOpenVirtualCamera = {
                     startActivity(
-                        android.content.Intent(
+                        Intent(
                             this@MainActivity,
                             com.dynast.airtether.camera.VirtualCameraActivity::class.java,
                         )
@@ -70,6 +78,12 @@ class MainActivity : ComponentActivity() {
                 }
             )
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        AndroidGoogleOAuthBridge.handleRedirectIntent(intent)
     }
 
     override fun onDestroy() {

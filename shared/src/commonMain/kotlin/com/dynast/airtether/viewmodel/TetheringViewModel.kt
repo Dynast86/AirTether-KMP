@@ -2,16 +2,22 @@ package com.dynast.airtether.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.dynast.airtether.core.googledrive.auth.GoogleDriveAuthManager
+import com.dynast.airtether.core.googledrive.sync.GoogleDriveSyncManager
 import com.dynast.airtether.domain.port.CullingRepository
 import com.dynast.airtether.domain.port.IngestService
 import com.dynast.airtether.domain.port.PhotoStorage
 import com.dynast.airtether.domain.port.PtpSessionManager
 import com.dynast.airtether.domain.port.RawPreviewExtractor
 import com.dynast.airtether.ingest.FtpHostController
+import com.dynast.airtether.model.AppLanguage
+import com.dynast.airtether.model.ColorLabel
+import com.dynast.airtether.model.CullingFlag
 import com.dynast.airtether.model.ExifMetadata
 import com.dynast.airtether.model.ServerStatus
 import com.dynast.airtether.model.TetherMediaItem
 import com.dynast.airtether.model.TetheringUiState
+import com.dynast.airtether.model.ThemeMode
 import com.dynast.airtether.model.TransferStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,12 +37,30 @@ import kotlinx.coroutines.launch
  */
 sealed interface TetheringIntent {
     data class SelectItem(val itemId: String, val isUserGesture: Boolean = true) : TetheringIntent
+    data object SelectNextItem : TetheringIntent
+    data object SelectPreviousItem : TetheringIntent
     data object ToggleLiveFollow : TetheringIntent
     data object PauseLiveFollowOnGesture : TetheringIntent
     data object ToggleExifOverlay : TetheringIntent
-    data class UpdateRating(val itemId: String, val rating: Int) : TetheringIntent
+    data class UpdateRating(
+        val itemId: String,
+        val rating: Int,
+        val toggleIfSame: Boolean = true,
+    ) : TetheringIntent
+    data class UpdateFlag(
+        val itemId: String,
+        val flag: CullingFlag,
+        val toggleIfSame: Boolean = true,
+    ) : TetheringIntent
+    data class UpdateColorLabel(
+        val itemId: String,
+        val colorLabel: ColorLabel,
+        val toggleIfSame: Boolean = true,
+    ) : TetheringIntent
     data class SetRatingFilter(val minRating: Int) : TetheringIntent
+    data class SetFlagFilter(val flag: CullingFlag?) : TetheringIntent
     data class UpdateSessionName(val sessionName: String) : TetheringIntent
+    data object LoadDemoSession : TetheringIntent
     data object ClearMockItems : TetheringIntent
     data object SimulateIncomingPhoto : TetheringIntent
     data class RetryTransfer(val itemId: String) : TetheringIntent
@@ -45,6 +69,15 @@ sealed interface TetheringIntent {
     data object ToggleLiveView : TetheringIntent
     data object TriggerPtpShutter : TetheringIntent
     data class ConnectWifiPtp(val host: String, val port: Int = 15740) : TetheringIntent
+    data object SignInGoogleDrive : TetheringIntent
+    data object SignOutGoogleDrive : TetheringIntent
+    data object ToggleDriveAutoUpload : TetheringIntent
+    data class UpdateDriveFormatFilter(val includeRaw: Boolean, val includeJpg: Boolean) : TetheringIntent
+    data class UploadItemToDrive(val itemId: String) : TetheringIntent
+    data class UploadRatedItemsToDrive(val minRating: Int = 1) : TetheringIntent
+    data class SetThemeMode(val mode: ThemeMode) : TetheringIntent
+    data object ToggleDynamicColor : TetheringIntent
+    data class SetAppLanguage(val language: AppLanguage) : TetheringIntent
 }
 
 /**
@@ -63,7 +96,8 @@ sealed interface IngestionEvent {
 }
 
 class TetheringViewModel(
-    autoSimulateInitialTransfer: Boolean = true,
+    autoSimulateInitialTransfer: Boolean = false,
+    seedMockItems: Boolean = false,
     coroutineScope: CoroutineScope? = null,
     private val ingestService: IngestService? = null,
     private val rawPreviewExtractor: RawPreviewExtractor? = null,
@@ -73,6 +107,8 @@ class TetheringViewModel(
     private val ptpSessionManager: PtpSessionManager? = null,
     private val ptpIngestionEvents: Flow<IngestionEvent>? = null,
     private val onConnectWifiPtp: (suspend (host: String, port: Int) -> Result<Unit>)? = null,
+    private val googleDriveAuthManager: GoogleDriveAuthManager? = null,
+    private val googleDriveSyncManager: GoogleDriveSyncManager? = null,
 ) : ViewModel() {
 
     private val scope: CoroutineScope = coroutineScope ?: runCatching {
@@ -81,7 +117,9 @@ class TetheringViewModel(
         CoroutineScope(SupervisorJob() + Dispatchers.Default)
     }
 
-    private val _uiState = MutableStateFlow(createInitialMockState())
+    private val _uiState = MutableStateFlow(
+        if (seedMockItems) createInitialMockState() else createInitialProductionState()
+    )
     val uiState: StateFlow<TetheringUiState> = _uiState.asStateFlow()
 
     // SharedFlow simulating background FTP (Port 2121) / USB PTP ingestion events
@@ -95,7 +133,8 @@ class TetheringViewModel(
         observeIngestionPipeline()
         observeExternalIngestService()
         observePtpSession()
-        if (autoSimulateInitialTransfer) {
+        observeGoogleDrive()
+        if (autoSimulateInitialTransfer && seedMockItems) {
             simulateInitialActiveTransfer()
         }
     }
@@ -103,12 +142,20 @@ class TetheringViewModel(
     fun onIntent(intent: TetheringIntent) {
         when (intent) {
             is TetheringIntent.SelectItem -> handleSelectItem(intent.itemId, intent.isUserGesture)
+            TetheringIntent.SelectNextItem -> handleStepSelection(delta = 1)
+            TetheringIntent.SelectPreviousItem -> handleStepSelection(delta = -1)
             TetheringIntent.ToggleLiveFollow -> handleToggleLiveFollow()
             TetheringIntent.PauseLiveFollowOnGesture -> handlePauseLiveFollowOnGesture()
             TetheringIntent.ToggleExifOverlay -> handleToggleExifOverlay()
-            is TetheringIntent.UpdateRating -> handleUpdateRating(intent.itemId, intent.rating)
+            is TetheringIntent.UpdateRating -> handleUpdateRating(intent.itemId, intent.rating, intent.toggleIfSame)
+            is TetheringIntent.UpdateFlag -> handleUpdateFlag(intent.itemId, intent.flag, intent.toggleIfSame)
+            is TetheringIntent.UpdateColorLabel -> handleUpdateColorLabel(intent.itemId, intent.colorLabel, intent.toggleIfSame)
             is TetheringIntent.SetRatingFilter -> _uiState.update {
                 it.copy(minRatingFilter = intent.minRating.coerceIn(0, 5))
+            }
+            is TetheringIntent.SetFlagFilter -> _uiState.update { state ->
+                val next = if (state.flagFilter == intent.flag) null else intent.flag
+                state.copy(flagFilter = next)
             }
             is TetheringIntent.UpdateSessionName -> {
                 val trimmed = intent.sessionName.trim()
@@ -117,6 +164,7 @@ class TetheringViewModel(
                     _uiState.update { it.copy(sessionName = trimmed) }
                 }
             }
+            TetheringIntent.LoadDemoSession -> handleLoadDemoSession()
             TetheringIntent.ClearMockItems -> _uiState.update { state ->
                 val realOnly = state.items.filterNot {
                     it.id.startsWith("mock-") || it.id.startsWith("item_")
@@ -133,7 +181,117 @@ class TetheringViewModel(
             TetheringIntent.ToggleLiveView -> handleToggleLiveView()
             TetheringIntent.TriggerPtpShutter -> handleTriggerPtpShutter()
             is TetheringIntent.ConnectWifiPtp -> handleConnectWifiPtp(intent.host, intent.port)
+            TetheringIntent.SignInGoogleDrive -> handleSignInGoogleDrive()
+            TetheringIntent.SignOutGoogleDrive -> handleSignOutGoogleDrive()
+            TetheringIntent.ToggleDriveAutoUpload -> handleToggleDriveAutoUpload()
+            is TetheringIntent.UpdateDriveFormatFilter -> {
+                googleDriveSyncManager?.updateFormatFilter(
+                    includeRaw = intent.includeRaw,
+                    includeJpg = intent.includeJpg,
+                )
+            }
+            is TetheringIntent.UploadItemToDrive -> handleUploadItemToDrive(intent.itemId)
+            is TetheringIntent.UploadRatedItemsToDrive -> handleUploadRatedItemsToDrive(intent.minRating)
+            is TetheringIntent.SetThemeMode -> _uiState.update { it.copy(themeMode = intent.mode) }
+            TetheringIntent.ToggleDynamicColor -> _uiState.update {
+                it.copy(isDynamicColorEnabled = !it.isDynamicColorEnabled)
+            }
+            is TetheringIntent.SetAppLanguage -> _uiState.update { it.copy(appLanguage = intent.language) }
         }
+    }
+
+    private fun observeGoogleDrive() {
+        val auth = googleDriveAuthManager
+        if (auth != null) {
+            _uiState.update { it.copy(isGoogleOAuthConfigured = auth.isConfigured) }
+            scope.launch { auth.restoreSession() }
+            scope.launch {
+                auth.authState.collect { authState ->
+                    _uiState.update { state ->
+                        val nextProfile = when (authState) {
+                            is com.dynast.airtether.core.googledrive.auth.GoogleAuthState.SignedIn -> {
+                                val email = authState.accountEmail
+                                com.dynast.airtether.model.UserProfile(
+                                    displayName = authState.accountName?.takeIf { it.isNotBlank() }
+                                        ?: email?.substringBefore('@')
+                                        ?: "Google User",
+                                    email = email,
+                                    avatarUrl = authState.avatarUrl,
+                                )
+                            }
+                            com.dynast.airtether.core.googledrive.auth.GoogleAuthState.SignedOut -> {
+                                com.dynast.airtether.model.UserProfile()
+                            }
+                            else -> state.userProfile
+                        }
+                        state.copy(
+                            googleAuthState = authState,
+                            userProfile = nextProfile,
+                        )
+                    }
+                }
+            }
+        }
+        val sync = googleDriveSyncManager ?: return
+        scope.launch {
+            sync.settings.collect { settings ->
+                _uiState.update { it.copy(driveSyncSettings = settings) }
+            }
+        }
+        scope.launch {
+            sync.uploadStatuses.collect { statuses ->
+                _uiState.update { it.copy(driveUploadStatuses = statuses) }
+            }
+        }
+    }
+
+    private fun handleSignInGoogleDrive() {
+        val auth = googleDriveAuthManager ?: return
+        scope.launch {
+            auth.signIn()
+        }
+    }
+
+    private fun handleSignOutGoogleDrive() {
+        val auth = googleDriveAuthManager ?: return
+        scope.launch {
+            auth.signOut()
+            googleDriveSyncManager?.clearStatuses()
+        }
+    }
+
+    private fun handleToggleDriveAutoUpload() {
+        val sync = googleDriveSyncManager ?: return
+        sync.setAutoUploadEnabled(!sync.settings.value.autoUploadEnabled)
+    }
+
+    private fun handleUploadItemToDrive(itemId: String) {
+        val sync = googleDriveSyncManager ?: return
+        val state = _uiState.value
+        val item = state.items.find { it.id == itemId } ?: return
+        if (item.transferStatus !is TransferStatus.Completed) return
+        sync.enqueueUpload(
+            itemId = item.id,
+            sessionName = state.sessionName,
+            fileName = item.fileName,
+            localUri = item.localUri,
+        )
+    }
+
+    private fun handleUploadRatedItemsToDrive(minRating: Int) {
+        val sync = googleDriveSyncManager ?: return
+        val state = _uiState.value
+        val threshold = minRating.coerceIn(1, 5)
+        state.items
+            .filter { it.transferStatus is TransferStatus.Completed && it.rating >= threshold }
+            .forEach { item ->
+                sync.enqueueUpload(
+                    itemId = item.id,
+                    sessionName = state.sessionName,
+                    fileName = item.fileName,
+                    localUri = item.localUri,
+                )
+            }
     }
 
     private fun handleConnectWifiPtp(host: String, port: Int) {
@@ -313,6 +471,13 @@ class TetheringViewModel(
                         completedItem?.let { item ->
                             scope.launch { cullingRepository?.upsertItem(item) }
                             extractPreviewAsync(item, event.localUri)
+                            googleDriveSyncManager?.onPhotoIngested(
+                                itemId = item.id,
+                                sessionName = _uiState.value.sessionName,
+                                fileName = item.fileName,
+                                localUri = event.localUri,
+                                isRaw = item.isRaw,
+                            )
                         }
                     }
 
@@ -396,6 +561,19 @@ class TetheringViewModel(
         }
     }
 
+    private fun handleStepSelection(delta: Int) {
+        val state = _uiState.value
+        val visible = state.visibleItems
+        if (visible.isEmpty()) return
+        val currentId = state.selectedItem?.id
+        val currentIndex = visible.indexOfFirst { it.id == currentId }.coerceAtLeast(0)
+        val nextIndex = (currentIndex + delta).coerceIn(0, visible.lastIndex)
+        val nextItem = visible[nextIndex]
+        if (nextItem.id != currentId) {
+            handleSelectItem(nextItem.id, isUserGesture = true)
+        }
+    }
+
     private fun handleToggleLiveFollow() {
         _uiState.update { state ->
             val enabling = !state.isLiveFollowEnabled
@@ -423,7 +601,7 @@ class TetheringViewModel(
         }
     }
 
-    private fun handleUpdateRating(itemId: String, rating: Int) {
+    private fun handleUpdateRating(itemId: String, rating: Int, toggleIfSame: Boolean) {
         val clampedRating = rating.coerceIn(0, 5)
         var resolvedRating: Int? = null
         var ratedItem: TetherMediaItem? = null
@@ -431,9 +609,17 @@ class TetheringViewModel(
             state.copy(
                 items = state.items.map { item ->
                     if (item.id == itemId) {
-                        val nextRating = if (item.rating == clampedRating) 0 else clampedRating
-                        resolvedRating = nextRating
-                        item.copy(rating = nextRating).also { ratedItem = it }
+                        val nextRating = when {
+                            clampedRating == 0 -> 0
+                            toggleIfSame && item.rating == clampedRating -> 0
+                            else -> clampedRating
+                        }
+                        if (nextRating != item.rating) {
+                            resolvedRating = nextRating
+                            item.copy(rating = nextRating).also { ratedItem = it }
+                        } else {
+                            item
+                        }
                     } else {
                         item
                     }
@@ -446,6 +632,85 @@ class TetheringViewModel(
             ratedItem?.let { repo.upsertItem(it) }
             repo.updateRating(itemId, finalRating)
         }
+    }
+
+    private fun handleUpdateFlag(itemId: String, flag: CullingFlag, toggleIfSame: Boolean) {
+        var resolvedFlag: CullingFlag? = null
+        var updatedItem: TetherMediaItem? = null
+        _uiState.update { state ->
+            state.copy(
+                items = state.items.map { item ->
+                    if (item.id == itemId) {
+                        val nextFlag = when {
+                            flag == CullingFlag.UNFLAGGED -> CullingFlag.UNFLAGGED
+                            toggleIfSame && item.flag == flag -> CullingFlag.UNFLAGGED
+                            else -> flag
+                        }
+                        if (nextFlag != item.flag) {
+                            resolvedFlag = nextFlag
+                            item.copy(flag = nextFlag).also { updatedItem = it }
+                        } else {
+                            item
+                        }
+                    } else {
+                        item
+                    }
+                }
+            )
+        }
+        val finalFlag = resolvedFlag ?: return
+        val repo = cullingRepository ?: return
+        scope.launch {
+            updatedItem?.let { repo.upsertItem(it) }
+            repo.updateFlag(itemId, finalFlag)
+        }
+    }
+
+    private fun handleUpdateColorLabel(itemId: String, colorLabel: ColorLabel, toggleIfSame: Boolean) {
+        var resolvedLabel: ColorLabel? = null
+        var updatedItem: TetherMediaItem? = null
+        _uiState.update { state ->
+            state.copy(
+                items = state.items.map { item ->
+                    if (item.id == itemId) {
+                        val nextLabel = when {
+                            colorLabel == ColorLabel.NONE -> ColorLabel.NONE
+                            toggleIfSame && item.colorLabel == colorLabel -> ColorLabel.NONE
+                            else -> colorLabel
+                        }
+                        if (nextLabel != item.colorLabel) {
+                            resolvedLabel = nextLabel
+                            item.copy(colorLabel = nextLabel).also { updatedItem = it }
+                        } else {
+                            item
+                        }
+                    } else {
+                        item
+                    }
+                }
+            )
+        }
+        val finalLabel = resolvedLabel ?: return
+        val repo = cullingRepository ?: return
+        scope.launch {
+            updatedItem?.let { repo.upsertItem(it) }
+            repo.updateColorLabel(itemId, finalLabel)
+        }
+    }
+
+    private fun handleLoadDemoSession() {
+        val sampleItems = createSampleMockItems()
+        _uiState.update { state ->
+            val existingIds = state.items.map { it.id }.toSet()
+            val toAdd = sampleItems.filterNot { it.id in existingIds }
+            val merged = toAdd + state.items
+            state.copy(
+                items = merged,
+                selectedItemId = toAdd.firstOrNull { it.transferStatus is TransferStatus.Completed }?.id
+                    ?: merged.firstOrNull()?.id
+            )
+        }
+        simulateInitialActiveTransfer()
     }
 
     private fun handleToggleServerStatus() {
@@ -610,8 +875,19 @@ class TetheringViewModel(
             )
         )
 
-        private fun createInitialMockState(): TetheringUiState {
-            val mockItems = listOf(
+        private fun createInitialProductionState(): TetheringUiState {
+            return TetheringUiState(
+                serverStatus = ServerStatus.Running(ipAddress = "192.168.43.1", port = 2121),
+                isLiveFollowEnabled = true,
+                items = emptyList(),
+                selectedItemId = null,
+                isExifOverlayVisible = true,
+                sessionName = "Studio_Portrait_S01"
+            )
+        }
+
+        private fun createSampleMockItems(): List<TetherMediaItem> {
+            return listOf(
                 TetherMediaItem(
                     id = "item_1048",
                     fileName = "_DSC1048.ARW",
@@ -643,6 +919,8 @@ class TetheringViewModel(
                         cameraModel = "Sony ILCE-7RM5"
                     ),
                     rating = 5,
+                    flag = CullingFlag.PICK,
+                    colorLabel = ColorLabel.GREEN,
                     capturedAt = "10:42:19",
                     previewAccentHex = 0xFFA855F7
                 ),
@@ -698,7 +976,10 @@ class TetheringViewModel(
                     previewAccentHex = 0xFFF43F5E
                 )
             )
+        }
 
+        private fun createInitialMockState(): TetheringUiState {
+            val mockItems = createSampleMockItems()
             return TetheringUiState(
                 serverStatus = ServerStatus.Running(ipAddress = "192.168.43.1", port = 2121),
                 isLiveFollowEnabled = true,

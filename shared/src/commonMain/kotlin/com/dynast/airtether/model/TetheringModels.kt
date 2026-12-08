@@ -28,6 +28,27 @@ data class ExifMetadata(
 )
 
 /**
+ * Culling pick/reject flag compatible with Adobe Lightroom & Capture One workflows.
+ */
+enum class CullingFlag {
+    UNFLAGGED,
+    PICK,
+    REJECT
+}
+
+/**
+ * Color label metadata exported to `xmp:Label` in XMP sidecars.
+ */
+enum class ColorLabel(val xmpName: String, val colorHex: Long) {
+    NONE("", 0x00000000),
+    RED("Red", 0xFFEF4444),
+    YELLOW("Yellow", 0xFFEAB308),
+    GREEN("Green", 0xFF22C55E),
+    BLUE("Blue", 0xFF3B82F6),
+    PURPLE("Purple", 0xFFA855F7)
+}
+
+/**
  * Represents a single photo asset ingested during a tethering session.
  */
 data class TetherMediaItem(
@@ -38,6 +59,8 @@ data class TetherMediaItem(
     val localUri: String?,
     val exifMetadata: ExifMetadata?,
     val rating: Int = 0,
+    val flag: CullingFlag = CullingFlag.UNFLAGGED,
+    val colorLabel: ColorLabel = ColorLabel.NONE,
     val capturedAt: String = "10:42:00",
     val previewAccentHex: Long = 0xFF38BDF8,
     val previewUri: String? = null
@@ -85,6 +108,36 @@ sealed interface ServerStatus {
 }
 
 /**
+ * Application color theme mode (Follow System / Light / Dark).
+ */
+enum class ThemeMode {
+    SYSTEM,
+    LIGHT,
+    DARK
+}
+
+/**
+ * Application display language override (Follow System / Korean / English).
+ */
+enum class AppLanguage {
+    SYSTEM,
+    KOREAN,
+    ENGLISH
+}
+
+/**
+ * Signed-in user profile (e.g. Google account for Google Photos sync & top-right avatar).
+ */
+data class UserProfile(
+    val displayName: String? = null,
+    val email: String? = null,
+    val avatarUrl: String? = null
+) {
+    val isSignedIn: Boolean
+        get() = !email.isNullOrBlank()
+}
+
+/**
  * Single source of truth UI state for the Tethering screen (MVI / UDF).
  */
 data class TetheringUiState(
@@ -95,14 +148,28 @@ data class TetheringUiState(
     val isExifOverlayVisible: Boolean = true,
     val sessionName: String = "Studio_Portrait_S01",
     val minRatingFilter: Int = 0,
+    val flagFilter: CullingFlag? = null,
     val isPtpConnected: Boolean = false,
     val isLiveViewActive: Boolean = false,
     val liveViewFrame: com.dynast.airtether.domain.port.LiveViewFramePacket? = null,
     val ptpEndpointLabel: String? = null,
-    val ptpErrorMessage: String? = null
+    val ptpErrorMessage: String? = null,
+    val googleAuthState: com.dynast.airtether.core.googledrive.auth.GoogleAuthState =
+        com.dynast.airtether.core.googledrive.auth.GoogleAuthState.SignedOut,
+    val driveSyncSettings: com.dynast.airtether.core.googledrive.sync.DriveSyncSettings =
+        com.dynast.airtether.core.googledrive.sync.DriveSyncSettings(),
+    val driveUploadStatuses: Map<String, com.dynast.airtether.core.googledrive.sync.DriveUploadStatus> = emptyMap(),
+    val isGoogleOAuthConfigured: Boolean = false,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val isDynamicColorEnabled: Boolean = true,
+    val appLanguage: AppLanguage = AppLanguage.SYSTEM,
+    val userProfile: UserProfile = UserProfile(),
 ) {
     val visibleItems: List<TetherMediaItem>
-        get() = if (minRatingFilter <= 0) items else items.filter { it.rating >= minRatingFilter }
+        get() = items.filter { item ->
+            (minRatingFilter <= 0 || item.rating >= minRatingFilter) &&
+                (flagFilter == null || item.flag == flagFilter)
+        }
 
     val selectedItem: TetherMediaItem?
         get() = visibleItems.find { it.id == selectedItemId } ?: visibleItems.firstOrNull() ?: items.firstOrNull()
@@ -112,6 +179,32 @@ data class TetheringUiState(
 
     val transferringCount: Int
         get() = items.count { it.transferStatus is TransferStatus.Transferring }
+
+    val driveUploadedCount: Int
+        get() = driveUploadStatuses.values.count {
+            it is com.dynast.airtether.core.googledrive.sync.DriveUploadStatus.Uploaded
+        }
+
+    val driveActiveUploadCount: Int
+        get() = driveUploadStatuses.values.count {
+            it is com.dynast.airtether.core.googledrive.sync.DriveUploadStatus.Queued ||
+                it is com.dynast.airtether.core.googledrive.sync.DriveUploadStatus.Uploading
+        }
+
+    val driveFailedUploadCount: Int
+        get() = driveUploadStatuses.values.count {
+            it is com.dynast.airtether.core.googledrive.sync.DriveUploadStatus.Failed
+        }
+
+    val selectedDriveUploadStatus: com.dynast.airtether.core.googledrive.sync.DriveUploadStatus?
+        get() = selectedItem?.id?.let { driveUploadStatuses[it] }
+
+    val latestDriveUploadError: String?
+        get() = (selectedDriveUploadStatus as? com.dynast.airtether.core.googledrive.sync.DriveUploadStatus.Failed)?.reason
+            ?: driveUploadStatuses.values
+                .filterIsInstance<com.dynast.airtether.core.googledrive.sync.DriveUploadStatus.Failed>()
+                .lastOrNull()
+                ?.reason
 
     val hasMockItems: Boolean
         get() = items.any { it.id.startsWith("mock-") || it.id.startsWith("item_") }

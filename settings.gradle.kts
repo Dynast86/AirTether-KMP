@@ -33,6 +33,7 @@ plugins {
 }
 
 include(":core:nikon-ptp")
+include(":core:google-drive")
 include(":app-director")
 include(":androidApp")
 include(":desktopApp")

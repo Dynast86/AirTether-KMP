@@ -1,0 +1,117 @@
+<resources>
+    <string name="app_name">AirTether</string>
+
+    <!-- Top Bar -->
+    <string name="session_label">세션</string>
+    <string name="dialog_wifi_ptp_title">Wi-Fi PTP / 가상 폰 카메라 연결</string>
+    <string name="dialog_wifi_ptp_desc">같은 Wi-Fi에 연결된 Nikon 카메라 또는 폰 가상 카메라의 IP 주소를 입력하세요.</string>
+    <string name="dialog_wifi_ptp_ip_label">IP 주소 (예: 192.168.0.15)</string>
+    <string name="dialog_wifi_ptp_port_label">PTP/IP 포트 (기본값 15740)</string>
+    <string name="dialog_wifi_ptp_connect">연결 및 라이브뷰</string>
+    <string name="dialog_rename_session_title">세션 이름 변경</string>
+    <string name="dialog_rename_session_label">세션 이름</string>
+    <string name="action_save">저장</string>
+    <string name="action_cancel">취소</string>
+    <string name="action_clear_sample">샘플 지우기</string>
+    <string name="action_phone_cam">폰 카메라</string>
+    <string name="action_wifi_ptp">Wi-Fi PTP</string>
+    <string name="status_wifi_ptp_connected">Wi-Fi: %1$s</string>
+    <string name="action_simulate_ftp">+ FTP 시뮬레이션</string>
+    <string name="ptp_status_on">PTP: 연결됨</string>
+    <string name="ptp_status_off">PTP: 꺼짐</string>
+    <string name="ftp_status_running">FTP • %1$s:%2$d</string>
+    <string name="ftp_status_starting">FTP 시작 중...</string>
+    <string name="ftp_status_stopped">FTP 중지됨</string>
+    <string name="ftp_status_error">FTP 오류 • %1$s</string>
+
+    <!-- Appearance & Theme -->
+    <string name="theme_auto_short">자동</string>
+    <string name="theme_light_short">라이트</string>
+    <string name="theme_dark_short">다크</string>
+    <string name="menu_appearance_header">화면 테마</string>
+    <string name="theme_system_title">시스템 설정 (자동)</string>
+    <string name="theme_system_subtitle">기기 다크/라이트 모드 따름</string>
+    <string name="theme_light_title">라이트 모드</string>
+    <string name="theme_light_subtitle">밝은 스튜디오 화면</string>
+    <string name="theme_dark_title">다크 모드</string>
+    <string name="theme_dark_subtitle">눈부심 적은 암실 화면</string>
+    <string name="theme_color_harmony_title">컬러 하모니</string>
+    <string name="theme_color_harmony_subtitle_android">안드로이드 다이내믹 컬러 + 하모니</string>
+    <string name="theme_color_harmony_subtitle_default">상태 강조 색상 조화 적용</string>
+
+    <!-- Compact Floating Nav Dock -->
+    <string name="nav_viewer">뷰어</string>
+    <string name="nav_filmstrip_count">필름스트립 (%1$d)</string>
+    <string name="nav_live_view">라이브뷰</string>
+
+    <!-- Filmstrip Panel -->
+    <string name="filmstrip_header">필름스트립</string>
+    <string name="filmstrip_ingesting_count">%1$d 전송 중</string>
+    <string name="filmstrip_ready_count">%1$d 완료</string>
+    <string name="filmstrip_empty_filtered">★%1$d 이상 별점의 사진이 없습니다</string>
+    <string name="filmstrip_empty_queue">대기열에 사진이 없습니다</string>
+    <string name="action_show_all">전체 보기</string>
+    <string name="filter_all">전체</string>
+    <string name="transfer_ingesting_ftp">FTP 수신 중 (포트 2121)...</string>
+    <string name="status_ready">완료</string>
+    <string name="action_retry">재시도</string>
+    <string name="badge_new">신규</string>
+
+    <!-- Main Viewer & Floating Toolbar -->
+    <string name="toolbar_live_view_on">라이브뷰</string>
+    <string name="toolbar_live_view_off">라이브</string>
+    <string name="toolbar_shutter">셔터</string>
+    <string name="toolbar_follow_on">자동 추적</string>
+    <string name="toolbar_follow_paused">일시정지</string>
+    <string name="toolbar_exif">EXIF</string>
+    <string name="toolbar_zoom_fit">맞춤</string>
+    <string name="toolbar_zoom_1to1">1:1</string>
+    <string name="viewer_receiving_raw">RAW 스트림 수신 중 • %1$d%%</string>
+    <string name="viewer_extracting_preview">TIFF 바이트 오프셋에서 내장 JPEG 미리보기 추출 중...</string>
+    <string name="viewer_raw_extracted">내장 풀사이즈 JPEG 미리보기 • 18ms 추출 (Bayer 디모자이크 없음)</string>
+    <string name="viewer_jpg_decoded">원본 해상도 JPEG • 12ms 디코딩</string>
+    <string name="viewer_transfer_interrupted">전송 중단됨</string>
+    <string name="viewer_retry_ftp">FTP 수신 재시도</string>
+    <string name="viewer_zoom_percent">확대 %1$d%% (1:1)</string>
+    <string name="viewer_zoom_fit_label">맞춤 (100%)</string>
+    <string name="viewer_zoom_reset">• 초기화</string>
+    <string name="viewer_hint_double_tap">더블탭하여 1:1 확대</string>
+    <string name="viewer_hint_paused">일시정지 • %1$s</string>
+    <string name="viewer_rate_label">별점</string>
+    <string name="exif_camera">카메라</string>
+    <string name="exif_unknown_body">알 수 없는 바디</string>
+    <string name="exif_focal">초점거리</string>
+    <string name="exif_aperture">조리개</string>
+    <string name="exif_shutter">셔터</string>
+    <string name="exif_iso">ISO</string>
+    <string name="exif_asset">파일</string>
+    <string name="viewer_empty_title">FTP 포트 2121에서 카메라 사진 수신 대기 중...</string>
+    <string name="viewer_empty_subtitle">카메라 셔터를 누르거나 상단의 \'+ FTP 시뮬레이션\'을 탭하세요.</string>
+    <string name="liveview_starting">Nikon PTP 라이브뷰 스트림 시작 중...</string>
+    <string name="liveview_waiting">GetLiveViewImage (0x9203) JPEG 프레임 대기 중.</string>
+    <string name="liveview_badge_res">라이브뷰 • %1$d×%2$d</string>
+    <string name="liveview_badge">라이브뷰</string>
+
+    <!-- Settings Dialog -->
+    <string name="settings_title">설정</string>
+    <string name="settings_close">완료</string>
+    <string name="settings_section_tethering">테더링 및 뷰어</string>
+    <string name="settings_live_follow_title">실시간 자동 추적</string>
+    <string name="settings_live_follow_subtitle">새로 수신되는 카메라 사진을 자동으로 표시</string>
+    <string name="settings_exif_hud_title">EXIF 정보 오버레이</string>
+    <string name="settings_exif_hud_subtitle">뷰어 하단에 카메라 노출 정보 표시</string>
+    <string name="settings_section_cloud">클라우드 백업</string>
+    <string name="settings_google_photos_title">Google 포토 동기화</string>
+    <string name="settings_google_photos_subtitle">Google 계정으로 로그인하여 테더링된 사진을 전용 앨범에 자동 업로드합니다.</string>
+    <string name="settings_badge_coming_soon">준비 중</string>
+    <string name="settings_google_signin_button">Google 계정으로 로그인</string>
+    <string name="settings_google_manage_button">Google 계정 관리</string>
+    <string name="settings_google_signin_notice">클라우드 업로드를 활성화하려면 Google OAuth 클라이언트 ID 및 Photos Library API(appendonly) 설정이 필요합니다.</string>
+    <string name="settings_guest_name">AirTether 게스트</string>
+    <string name="settings_guest_email">Google 계정 미연결</string>
+    <string name="settings_local_badge">로컬</string>
+    <string name="settings_language_title">언어</string>
+    <string name="settings_language_system">자동</string>
+    <string name="settings_language_korean">한국어</string>
+    <string name="settings_language_english">English</string>
+</resources>

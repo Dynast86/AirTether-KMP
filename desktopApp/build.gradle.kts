@@ -11,6 +11,7 @@ dependencies {
 
     implementation(compose.desktop.currentOs)
     implementation(libs.kotlinx.coroutinesSwing)
+    runtimeOnly(libs.slf4j.simple)
 
     implementation(libs.compose.uiToolingPreview)
 }
