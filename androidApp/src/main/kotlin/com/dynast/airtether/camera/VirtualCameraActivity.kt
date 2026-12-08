@@ -2,7 +2,6 @@ package com.dynast.airtether.camera
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.ImageFormat
 import android.graphics.Rect
@@ -36,7 +35,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface as MaterialSurface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -62,10 +60,10 @@ import com.dynast.airtether.ui.theme.StudioSurface
 import com.dynast.airtether.ui.theme.StudioTextPrimary
 import com.dynast.airtether.ui.theme.StudioTextSecondary
 import com.dynast.airtether.ui.util.resolveLocalIpAddress
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.atomic.AtomicLong
+import androidx.compose.material3.Surface as MaterialSurface
 
 /**
  * Turns an Android phone into a Virtual Nikon PTP/IP Camera (Port 15740) over Wi-Fi
@@ -137,28 +135,30 @@ class VirtualCameraActivity : ComponentActivity() {
                             factory = { ctx ->
                                 TextureView(ctx).apply {
                                     previewTextureView = this
-                                    surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-                                        override fun onSurfaceTextureAvailable(
-                                            surface: SurfaceTexture,
-                                            width: Int,
-                                            height: Int
-                                        ) {
-                                            tryStartCamera()
+                                    surfaceTextureListener =
+                                        object : TextureView.SurfaceTextureListener {
+                                            override fun onSurfaceTextureAvailable(
+                                                surface: SurfaceTexture,
+                                                width: Int,
+                                                height: Int
+                                            ) {
+                                                tryStartCamera()
+                                            }
+
+                                            override fun onSurfaceTextureSizeChanged(
+                                                surface: SurfaceTexture,
+                                                width: Int,
+                                                height: Int
+                                            ) = Unit
+
+                                            override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
+                                                stopCamera()
+                                                return true
+                                            }
+
+                                            override fun onSurfaceTextureUpdated(surface: SurfaceTexture) =
+                                                Unit
                                         }
-
-                                        override fun onSurfaceTextureSizeChanged(
-                                            surface: SurfaceTexture,
-                                            width: Int,
-                                            height: Int
-                                        ) = Unit
-
-                                        override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
-                                            stopCamera()
-                                            return true
-                                        }
-
-                                        override fun onSurfaceTextureUpdated(surface: SurfaceTexture) = Unit
-                                    }
                                 }
                             },
                             modifier = Modifier.fillMaxSize()
@@ -211,7 +211,10 @@ class VirtualCameraActivity : ComponentActivity() {
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
                             .padding(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
+                        horizontalArrangement = Arrangement.spacedBy(
+                            12.dp,
+                            Alignment.CenterHorizontally
+                        )
                     ) {
                         Button(
                             onClick = {
@@ -242,9 +245,7 @@ class VirtualCameraActivity : ComponentActivity() {
 
     override fun onDestroy() {
         stopCamera()
-        lifecycleScope.launch(Dispatchers.IO) {
-            ptpServer.stop()
-        }
+        ptpServer.stopAsync()
         super.onDestroy()
     }
 
@@ -260,7 +261,7 @@ class VirtualCameraActivity : ComponentActivity() {
         cameraThread = thread
         cameraHandler = handler
 
-        val cameraManager = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+        val cameraManager = ContextCompat.getSystemService(this, CameraManager::class.java) ?: return
         val cameraId = selectCameraId(cameraManager) ?: run {
             statusMessage = "No camera found on this device."
             return
@@ -271,22 +272,18 @@ class VirtualCameraActivity : ComponentActivity() {
         val reader = ImageReader.newInstance(streamWidth, streamHeight, ImageFormat.YUV_420_888, 2)
         reader.setOnImageAvailableListener({ ir ->
             val image = ir.acquireLatestImage() ?: return@setOnImageAvailableListener
-            try {
+            image.use { image ->
                 val now = System.currentTimeMillis()
                 // Cap encoding rate to ~25 fps for low-latency Wi-Fi streaming
                 if (now - lastFrameSentMs.get() >= 40L) {
                     lastFrameSentMs.set(now)
-                    val jpeg = yuv420ToJpeg(image, quality = 75)
+                    val jpeg = yuv420ToJpeg(image)
                     if (jpeg != null) {
                         val w = image.width
                         val h = image.height
-                        lifecycleScope.launch(Dispatchers.Default) {
-                            ptpServer.updateLiveViewFrame(jpeg, w, h)
-                        }
+                        ptpServer.updateLiveViewFrameAsync(jpeg, w, h)
                     }
                 }
-            } finally {
-                image.close()
             }
         }, handler)
         imageReader = reader
@@ -330,18 +327,21 @@ class VirtualCameraActivity : ComponentActivity() {
         val previewSurface = Surface(surfaceTexture)
         val targets = listOf(previewSurface, reader.surface)
 
-        runCatching {
+        try {
             val requestBuilder = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
                 addTarget(previewSurface)
                 addTarget(reader.surface)
             }
+            @Suppress("DEPRECATION")
             camera.createCaptureSession(
                 targets,
                 object : CameraCaptureSession.StateCallback() {
                     override fun onConfigured(session: CameraCaptureSession) {
                         captureSession = session
-                        runCatching {
+                        try {
                             session.setRepeatingRequest(requestBuilder.build(), null, handler)
+                        } catch (_: Exception) {
+                            // 카메라 세션 종료 중 발생하는 요청 실패 무시
                         }
                     }
 
@@ -351,15 +351,17 @@ class VirtualCameraActivity : ComponentActivity() {
                 },
                 handler,
             )
+        } catch (_: Exception) {
+            statusMessage = "Failed to configure camera preview."
         }
     }
 
     private fun stopCamera() {
-        runCatching { captureSession?.close() }
+        try { captureSession?.close() } catch (_: Exception) {}
         captureSession = null
-        runCatching { cameraDevice?.close() }
+        try { cameraDevice?.close() } catch (_: Exception) {}
         cameraDevice = null
-        runCatching { imageReader?.close() }
+        try { imageReader?.close() } catch (_: Exception) {}
         imageReader = null
         cameraThread?.quitSafely()
         cameraThread = null
@@ -374,7 +376,7 @@ class VirtualCameraActivity : ComponentActivity() {
         } ?: ids.firstOrNull()
     }
 
-    private fun yuv420ToJpeg(image: Image, quality: Int): ByteArray? {
+    private fun yuv420ToJpeg(image: Image, quality: Int = 75): ByteArray? {
         return runCatching {
             val width = image.width
             val height = image.height
@@ -395,7 +397,7 @@ class VirtualCameraActivity : ComponentActivity() {
                     pos += width
                 } else {
                     for (col in 0 until width) {
-                        nv21[pos++] = yBuf.get(rowOffset + col * yPixelStride)
+                        nv21[pos++] = yBuf[rowOffset + col * yPixelStride]
                     }
                 }
             }
@@ -410,8 +412,8 @@ class VirtualCameraActivity : ComponentActivity() {
                 val rowOffset = row * uvRowStride
                 for (col in 0 until chromaWidth) {
                     val idx = rowOffset + col * uvPixelStride
-                    nv21[pos++] = vBuf.get(idx)
-                    nv21[pos++] = uBuf.get(idx)
+                    nv21[pos++] = vBuf[idx]
+                    nv21[pos++] = uBuf[idx]
                 }
             }
 

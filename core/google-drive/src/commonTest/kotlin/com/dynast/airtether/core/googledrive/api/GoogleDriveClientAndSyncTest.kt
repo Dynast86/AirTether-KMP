@@ -21,7 +21,6 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlin.test.assertTrue
 
 class GoogleDriveClientAndSyncTest {
 
@@ -101,7 +100,7 @@ class GoogleDriveClientAndSyncTest {
         assertEquals("session-s01", uploaded.folderId)
         assertEquals(2, folderCreateCount)
         assertEquals(2, chunkUploadCalls)
-        assertTrue(progressEvents.last() == 1f)
+        assertEquals(1f, progressEvents.last())
     }
 
     @Test

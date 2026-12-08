@@ -6,14 +6,43 @@ import kotlin.math.roundToInt
 internal data class TiffParseResult(
     val exif: ExifMetadata?,
     val previewJpegBytes: ByteArray?,
-)
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is TiffParseResult) return false
+        return exif == other.exif && previewJpegBytes.contentEquals(other.previewJpegBytes)
+    }
+
+    override fun hashCode(): Int {
+        var result = exif.hashCode()
+        result = 31 * result + (previewJpegBytes?.contentHashCode() ?: 0)
+        return result
+    }
+}
 
 internal data class TiffLocatedResult(
     val exif: ExifMetadata?,
     val previewOffset: Long?,
     val previewLength: Int?,
     val previewJpegBytes: ByteArray?,
-)
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is TiffLocatedResult) return false
+        return exif == other.exif &&
+            previewOffset == other.previewOffset &&
+            previewLength == other.previewLength &&
+            previewJpegBytes.contentEquals(other.previewJpegBytes)
+    }
+
+    override fun hashCode(): Int {
+        var result = exif.hashCode()
+        result = 31 * result + previewOffset.hashCode()
+        result = 31 * result + (previewLength ?: 0)
+        result = 31 * result + (previewJpegBytes?.contentHashCode() ?: 0)
+        return result
+    }
+}
 
 /**
  * Parses standard TIFF / EXIF IFD trees (NEF, ARW, CR2, DNG, ORF, RW2, and JPEG APP1 EXIF)
@@ -42,6 +71,81 @@ internal object TiffExifParser {
 
     private data class JpegCandidate(val offset: Int, val length: Int)
 
+    private class IfdScanState {
+        val visited = HashSet<Int>()
+        val queue = ArrayDeque<Int>()
+        val candidates = mutableListOf<JpegCandidate>()
+        var cameraModel: String? = null
+        var shutterSpeed: String? = null
+        var aperture: String? = null
+        var iso: Int? = null
+        var focalLength: String? = null
+
+        fun enqueueIfPositive(offset: Int) {
+            if (offset > 0) queue.add(offset)
+        }
+
+        fun toExifMetadata(): ExifMetadata? {
+            val hasAnyExif = shutterSpeed != null || aperture != null || iso != null ||
+                focalLength != null || !cameraModel.isNullOrBlank()
+            if (!hasAnyExif) return null
+
+            return ExifMetadata(
+                shutterSpeed = shutterSpeed ?: "--",
+                aperture = aperture ?: "--",
+                iso = iso ?: 0,
+                focalLength = focalLength ?: "--",
+                cameraModel = cameraModel?.takeIf { it.isNotBlank() } ?: "Unknown Camera",
+            )
+        }
+    }
+
+    private class IfdPreviewOffsets {
+        var jpegOffset: Int? = null
+        var jpegLength: Int? = null
+        var stripOffset: Int? = null
+        var stripLength: Int? = null
+
+        fun tryApplyTag(
+            tag: Int,
+            reader: BinaryByteReader,
+            type: Int,
+            count: Int,
+            valueOffsetField: Int,
+        ): Boolean {
+            when (tag) {
+                TAG_JPEG_INTERCHANGE_FORMAT -> jpegOffset = readScalarInt(reader, type, valueOffsetField)
+                TAG_JPEG_INTERCHANGE_FORMAT_LENGTH -> jpegLength = readScalarInt(reader, type, valueOffsetField)
+                TAG_STRIP_OFFSETS -> if (count == 1) stripOffset = readScalarInt(reader, type, valueOffsetField)
+                TAG_STRIP_BYTE_COUNTS -> if (count == 1) stripLength = readScalarInt(reader, type, valueOffsetField)
+                else -> return false
+            }
+            return true
+        }
+
+        fun collectValidCandidates(
+            reader: BinaryByteReader,
+            totalFileLength: Long,
+            candidates: MutableList<JpegCandidate>,
+        ) {
+            addCandidateIfValid(jpegOffset, jpegLength, reader, totalFileLength, candidates)
+            addCandidateIfValid(stripOffset, stripLength, reader, totalFileLength, candidates)
+        }
+
+        private fun addCandidateIfValid(
+            offset: Int?,
+            length: Int?,
+            reader: BinaryByteReader,
+            totalFileLength: Long,
+            candidates: MutableList<JpegCandidate>,
+        ) {
+            if (offset == null || length == null || length <= 0) return
+            if (offset.toLong() + length.toLong() > totalFileLength) return
+            if (reader.inBounds(offset, 2) && !reader.startsWithJpegSoi(offset)) return
+            candidates += JpegCandidate(offset, length)
+        }
+    }
+
     fun parse(reader: BinaryByteReader, extractPreview: Boolean = true): TiffParseResult {
         val located = parseWithLocation(reader, extractPreview, reader.length.toLong())
         return TiffParseResult(exif = located.exif, previewJpegBytes = located.previewJpegBytes)
@@ -52,147 +156,123 @@ internal object TiffExifParser {
         extractPreview: Boolean = true,
         totalFileLength: Long = reader.length.toLong(),
     ): TiffLocatedResult {
-        if (reader.length < 8) return TiffLocatedResult(null, null, null, null)
+        val ifd0Offset = readIfd0Offset(reader) ?: return TiffLocatedResult(null, null, null, null)
+        val state = IfdScanState()
+        state.enqueueIfPositive(ifd0Offset)
 
-        val order = when {
-            reader.u8(0) == 0x49 && reader.u8(1) == 0x49 -> ByteOrder.LITTLE_ENDIAN // "II"
-            reader.u8(0) == 0x4D && reader.u8(1) == 0x4D -> ByteOrder.BIG_ENDIAN    // "MM"
-            else -> return TiffLocatedResult(null, null, null, null)
+        while (state.queue.isNotEmpty()) {
+            val ifdOffset = state.queue.removeFirst()
+            scanSingleIfd(reader, ifdOffset, state, extractPreview, totalFileLength)
         }
+
+        return buildLocatedResult(reader, state, extractPreview)
+    }
+
+    private fun readIfd0Offset(reader: BinaryByteReader): Int? {
+        if (reader.length < 8) return null
+        val order = resolveByteOrder(reader) ?: return null
         reader.byteOrder = order
+        if (reader.u16(2) != 42) return null
+        return reader.u32(4).toInt()
+    }
 
-        val magic = reader.u16(2)
-        if (magic != 42) return TiffLocatedResult(null, null, null, null)
+    private fun resolveByteOrder(reader: BinaryByteReader): ByteOrder? {
+        val b0 = reader.u8(0)
+        if (b0 != reader.u8(1)) return null
+        return when (b0) {
+            0x49 -> ByteOrder.LITTLE_ENDIAN // "II"
+            0x4D -> ByteOrder.BIG_ENDIAN    // "MM"
+            else -> null
+        }
+    }
 
-        val ifd0Offset = reader.u32(4).toInt()
-        val visited = HashSet<Int>()
-        val queue = ArrayDeque<Int>()
-        if (ifd0Offset > 0) queue.add(ifd0Offset)
+    private fun scanSingleIfd(
+        reader: BinaryByteReader,
+        ifdOffset: Int,
+        state: IfdScanState,
+        extractPreview: Boolean,
+        totalFileLength: Long,
+    ) {
+        if (ifdOffset <= 0 || !state.visited.add(ifdOffset) || !reader.inBounds(ifdOffset, 2)) return
 
-        var cameraModel: String? = null
-        var shutterSpeed: String? = null
-        var aperture: String? = null
-        var iso: Int? = null
-        var focalLength: String? = null
-        val candidates = mutableListOf<JpegCandidate>()
+        val entryCount = reader.u16(ifdOffset)
+        val entriesStart = ifdOffset + 2
+        if (!reader.inBounds(entriesStart, entryCount * 12)) return
 
-        while (queue.isNotEmpty()) {
-            val ifdOffset = queue.removeFirst()
-            if (ifdOffset <= 0 || !visited.add(ifdOffset) || !reader.inBounds(ifdOffset, 2)) continue
-
-            val entryCount = reader.u16(ifdOffset)
-            val entriesStart = ifdOffset + 2
-            if (!reader.inBounds(entriesStart, entryCount * 12)) continue
-
-            var jpegOffset: Int? = null
-            var jpegLength: Int? = null
-            var stripOffset: Int? = null
-            var stripLength: Int? = null
-
-            for (i in 0 until entryCount) {
-                val entryOffset = entriesStart + i * 12
-                val tag = reader.u16(entryOffset)
-                val type = reader.u16(entryOffset + 2)
-                val count = reader.u32(entryOffset + 4).toInt()
-                val valueOffsetField = entryOffset + 8
-
-                when (tag) {
-                    TAG_IMAGE_MODEL -> {
-                        if (cameraModel == null) {
-                            cameraModel = readAsciiTag(reader, type, count, valueOffsetField)
-                        }
-                    }
-                    TAG_EXIF_IFD_POINTER -> {
-                        val sub = readScalarInt(reader, type, valueOffsetField)
-                        if (sub > 0) queue.add(sub)
-                    }
-                    TAG_SUB_IFDS -> {
-                        readLongArray(reader, type, count, valueOffsetField).forEach { sub ->
-                            if (sub > 0) queue.add(sub)
-                        }
-                    }
-                    TAG_JPEG_INTERCHANGE_FORMAT -> {
-                        jpegOffset = readScalarInt(reader, type, valueOffsetField)
-                    }
-                    TAG_JPEG_INTERCHANGE_FORMAT_LENGTH -> {
-                        jpegLength = readScalarInt(reader, type, valueOffsetField)
-                    }
-                    TAG_STRIP_OFFSETS -> {
-                        if (count == 1) stripOffset = readScalarInt(reader, type, valueOffsetField)
-                    }
-                    TAG_STRIP_BYTE_COUNTS -> {
-                        if (count == 1) stripLength = readScalarInt(reader, type, valueOffsetField)
-                    }
-                    TAG_EXPOSURE_TIME -> {
-                        if (shutterSpeed == null) {
-                            shutterSpeed = formatExposure(readRational(reader, type, valueOffsetField))
-                        }
-                    }
-                    TAG_F_NUMBER -> {
-                        if (aperture == null) {
-                            aperture = formatAperture(readRational(reader, type, valueOffsetField))
-                        }
-                    }
-                    TAG_ISO_SPEED_RATINGS, TAG_ISO_SPEED -> {
-                        if (iso == null) {
-                            val parsedIso = readScalarInt(reader, type, valueOffsetField)
-                            if (parsedIso > 0) iso = parsedIso
-                        }
-                    }
-                    TAG_FOCAL_LENGTH -> {
-                        if (focalLength == null) {
-                            focalLength = formatFocalLength(readRational(reader, type, valueOffsetField))
-                        }
-                    }
-                }
-            }
-
-            if (extractPreview) {
-                if (jpegOffset != null && jpegLength != null && jpegLength > 0 &&
-                    jpegOffset.toLong() + jpegLength.toLong() <= totalFileLength &&
-                    (!reader.inBounds(jpegOffset, 2) || reader.startsWithJpegSoi(jpegOffset))
-                ) {
-                    candidates += JpegCandidate(jpegOffset, jpegLength)
-                }
-                if (stripOffset != null && stripLength != null && stripLength > 0 &&
-                    stripOffset.toLong() + stripLength.toLong() <= totalFileLength &&
-                    (!reader.inBounds(stripOffset, 2) || reader.startsWithJpegSoi(stripOffset))
-                ) {
-                    candidates += JpegCandidate(stripOffset, stripLength)
-                }
-            }
-
-            val nextIfdPos = entriesStart + entryCount * 12
-            if (reader.inBounds(nextIfdPos, 4)) {
-                val nextIfd = reader.u32(nextIfdPos).toInt()
-                if (nextIfd > 0) queue.add(nextIfd)
-            }
+        val previewOffsets = IfdPreviewOffsets()
+        for (i in 0 until entryCount) {
+            processIfdEntry(reader, entriesStart + i * 12, state, previewOffsets)
         }
 
-        val bestCandidate = if (extractPreview) candidates.maxByOrNull { it.length } else null
-        val bestPreview = bestCandidate?.let { candidate ->
-            if (reader.inBounds(candidate.offset, candidate.length)) {
-                reader.slice(candidate.offset, candidate.length)
-            } else null
+        if (extractPreview) {
+            previewOffsets.collectValidCandidates(reader, totalFileLength, state.candidates)
         }
 
-        val hasAnyExif = shutterSpeed != null || aperture != null || iso != null ||
-            focalLength != null || !cameraModel.isNullOrBlank()
-
-        val metadata = if (hasAnyExif) {
-            ExifMetadata(
-                shutterSpeed = shutterSpeed ?: "--",
-                aperture = aperture ?: "--",
-                iso = iso ?: 0,
-                focalLength = focalLength ?: "--",
-                cameraModel = cameraModel?.takeIf { it.isNotBlank() } ?: "Unknown Camera",
-            )
-        } else {
-            null
+        val nextIfdPos = entriesStart + entryCount * 12
+        if (reader.inBounds(nextIfdPos, 4)) {
+            state.enqueueIfPositive(reader.u32(nextIfdPos).toInt())
         }
+    }
+
+    private fun processIfdEntry(
+        reader: BinaryByteReader,
+        entryOffset: Int,
+        state: IfdScanState,
+        previewOffsets: IfdPreviewOffsets,
+    ) {
+        val tag = reader.u16(entryOffset)
+        val type = reader.u16(entryOffset + 2)
+        val count = reader.u32(entryOffset + 4).toInt()
+        val valueOffsetField = entryOffset + 8
+
+        if (previewOffsets.tryApplyTag(tag, reader, type, count, valueOffsetField)) return
+        applyMetadataOrPointerTag(tag, reader, type, count, valueOffsetField, state)
+    }
+
+    private fun applyMetadataOrPointerTag(
+        tag: Int,
+        reader: BinaryByteReader,
+        type: Int,
+        count: Int,
+        valueOffsetField: Int,
+        state: IfdScanState,
+    ) {
+        when (tag) {
+            TAG_IMAGE_MODEL -> {
+                state.cameraModel = state.cameraModel ?: readAsciiTag(reader, type, count, valueOffsetField)
+            }
+            TAG_EXIF_IFD_POINTER -> {
+                state.enqueueIfPositive(readScalarInt(reader, type, valueOffsetField))
+            }
+            TAG_SUB_IFDS -> {
+                readLongArray(reader, type, count, valueOffsetField).forEach(state::enqueueIfPositive)
+            }
+            TAG_EXPOSURE_TIME -> {
+                state.shutterSpeed = state.shutterSpeed ?: formatExposure(readRational(reader, type, valueOffsetField))
+            }
+            TAG_F_NUMBER -> {
+                state.aperture = state.aperture ?: formatAperture(readRational(reader, type, valueOffsetField))
+            }
+            TAG_ISO_SPEED_RATINGS, TAG_ISO_SPEED -> {
+                state.iso = state.iso ?: readScalarInt(reader, type, valueOffsetField).takeIf { it > 0 }
+            }
+            TAG_FOCAL_LENGTH -> {
+                state.focalLength = state.focalLength ?: formatFocalLength(readRational(reader, type, valueOffsetField))
+            }
+        }
+    }
+
+    private fun buildLocatedResult(
+        reader: BinaryByteReader,
+        state: IfdScanState,
+        extractPreview: Boolean,
+    ): TiffLocatedResult {
+        val bestCandidate = if (extractPreview) state.candidates.maxByOrNull { it.length } else null
+        val bestPreview = bestCandidate?.takeIf { reader.inBounds(it.offset, it.length) }
+            ?.let { reader.slice(it.offset, it.length) }
 
         return TiffLocatedResult(
-            exif = metadata,
+            exif = state.toExifMetadata(),
             previewOffset = bestCandidate?.offset?.toLong(),
             previewLength = bestCandidate?.length,
             previewJpegBytes = bestPreview,
@@ -238,7 +318,7 @@ internal object TiffExifParser {
     }
 
     private fun formatExposure(rational: Pair<Long, Long>?): String? {
-        val (num, den) = rational ?: return null
+        val [num, den] = rational ?: return null
         if (num == 0L) return null
         return if (num < den) {
             val recip = (den.toDouble() / num.toDouble()).roundToInt().coerceAtLeast(1)
@@ -250,13 +330,13 @@ internal object TiffExifParser {
     }
 
     private fun formatAperture(rational: Pair<Long, Long>?): String? {
-        val (num, den) = rational ?: return null
+        val [num, den] = rational ?: return null
         val f = ((num.toDouble() / den.toDouble()) * 10.0).roundToInt() / 10.0
         return if (f > 0.0) "f/$f" else null
     }
 
     private fun formatFocalLength(rational: Pair<Long, Long>?): String? {
-        val (num, den) = rational ?: return null
+        val [num, den] = rational ?: return null
         val mm = (num.toDouble() / den.toDouble()).roundToInt()
         return if (mm > 0) "${mm}mm" else null
     }

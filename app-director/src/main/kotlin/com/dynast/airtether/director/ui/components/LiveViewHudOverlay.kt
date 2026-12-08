@@ -47,6 +47,7 @@ private val TextMuted = Color(0xFF94A3B8)
  */
 @Composable
 fun LiveViewHudOverlay(
+    modifier: Modifier = Modifier,
     uiState: LiveViewUiState,
     onToggleRecording: () -> Unit,
     onToggleAfMode: () -> Unit,
@@ -64,7 +65,6 @@ fun LiveViewHudOverlay(
     onToggle9x16Crop: () -> Unit,
     onToggleBrightnessBoost: () -> Unit,
     onToggleCleanFeed: () -> Unit,
-    modifier: Modifier = Modifier
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         // Top HUD Bar

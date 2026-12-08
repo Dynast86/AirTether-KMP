@@ -19,6 +19,7 @@ import com.dynast.airtether.model.TetherMediaItem
 import com.dynast.airtether.model.TetheringUiState
 import com.dynast.airtether.model.ThemeMode
 import com.dynast.airtether.model.TransferStatus
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -500,7 +501,7 @@ class TetheringViewModel(
     private fun restorePersistedItems() {
         val repo = cullingRepository ?: return
         scope.launch {
-            runCatching {
+            try {
                 val saved = repo.observeItems().first()
                 if (saved.isNotEmpty()) {
                     _uiState.update { state ->
@@ -513,6 +514,10 @@ class TetheringViewModel(
                         )
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // 초기 저장소 복원 실패 시 빈 세션 상태로 계속 진행
             }
         }
     }
@@ -520,7 +525,7 @@ class TetheringViewModel(
     private fun extractPreviewAsync(item: TetherMediaItem, localUri: String) {
         val extractor = rawPreviewExtractor ?: return
         scope.launch {
-            runCatching {
+            try {
                 val extracted = extractor.extract(filePath = localUri, isRaw = item.isRaw)
                 val cachedPreviewUri = extracted.previewJpegBytes?.let { bytes ->
                     photoStorage?.savePreviewJpeg(item.id, bytes)
@@ -541,6 +546,10 @@ class TetheringViewModel(
                     )
                 }
                 updatedItem?.let { cullingRepository?.upsertItem(it) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // 임베디드 프리뷰 추출 실패 시 기본 썸네일/플레이스홀더 유지
             }
         }
     }

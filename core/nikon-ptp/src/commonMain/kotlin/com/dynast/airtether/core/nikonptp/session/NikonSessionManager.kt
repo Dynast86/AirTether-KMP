@@ -13,6 +13,7 @@ import com.dynast.airtether.core.nikonptp.protocol.PtpPacketSerializer
 import com.dynast.airtether.core.nikonptp.protocol.PtpTransactionResult
 import com.dynast.airtether.core.nikonptp.transport.PtpTransport
 import kotlin.concurrent.Volatile
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -207,14 +208,14 @@ class NikonSessionManager(
             (_sessionState.value as? NikonSessionState.Connected)?.isLiveViewActive == true
         stopLiveViewPolling()
         if (wasLiveViewActive) {
-            runCatching {
+            runBestEffort {
                 executeSerialized(opCode = PtpConstants.OP_NIKON_END_LIVE_VIEW)
             }
         }
-        runCatching {
+        runBestEffort {
             executeSerialized(opCode = PtpConstants.OP_CLOSE_SESSION)
         }
-        runCatching {
+        runBestEffort {
             currentTransport.disconnect()
         }
         _sessionState.value = NikonSessionState.Disconnected
@@ -411,5 +412,15 @@ class NikonSessionManager(
     private fun stopLiveViewPolling() {
         liveViewPollingJob?.cancel()
         liveViewPollingJob = null
+    }
+
+    private inline fun runBestEffort(block: () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // 세션 종료 정리 중 발생하는 예외 무시
+        }
     }
 }

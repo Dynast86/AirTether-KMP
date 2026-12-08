@@ -130,22 +130,26 @@ class DirectorLiveViewViewModel(
             DirectorIntent.ToggleCleanFeed -> {
                 _uiState.update { it.copy(isHudVisible = !it.isHudVisible) }
             }
+
             DirectorIntent.ToggleRecording -> {
                 val nextRec = !_uiState.value.isRecording
                 mockTransport?.isMovieRecording = nextRec
                 _uiState.update { it.copy(isRecording = nextRec) }
             }
+
             DirectorIntent.ToggleAfMode -> {
                 _uiState.update { state ->
                     val nextAf = if (state.exposure.afMode == "AF-C") "AF-S" else "AF-C"
                     state.copy(exposure = state.exposure.copy(afMode = nextAf))
                 }
             }
+
             DirectorIntent.ToggleAspectRatio -> {
                 _uiState.update { state ->
                     state.copy(viewportAspectRatio = state.viewportAspectRatio.next())
                 }
             }
+
             DirectorIntent.CycleFramePacingMode -> {
                 val snapshot = activeSessionManager.cyclePacingMode()
                 _uiState.update { state ->
@@ -156,6 +160,7 @@ class DirectorLiveViewViewModel(
                     )
                 }
             }
+
             is DirectorIntent.SetFramePacingMode -> {
                 val snapshot = activeSessionManager.setPacingMode(intent.mode)
                 _uiState.update { state ->
@@ -166,12 +171,14 @@ class DirectorLiveViewViewModel(
                     )
                 }
             }
+
             is DirectorIntent.SetMockCameraFrameRate -> {
                 mockTransport?.configuredFrameRate = intent.rate
                 scope.launch {
                     activeSessionManager.queryCameraMovieFrameRate()
                 }
             }
+
             DirectorIntent.CycleFStop -> {
                 fStopIdx = (fStopIdx + 1) % F_STOP_HUNDREDTHS.size
                 val nextHundredths = F_STOP_HUNDREDTHS[fStopIdx]
@@ -180,6 +187,7 @@ class DirectorLiveViewViewModel(
                     state.copy(exposure = state.exposure.copy(fStop = F_STOP_LABELS[fStopIdx]))
                 }
             }
+
             DirectorIntent.CycleShutter -> {
                 shutterIdx = (shutterIdx + 1) % SHUTTER_DENOMINATORS.size
                 val nextDen = SHUTTER_DENOMINATORS[shutterIdx]
@@ -188,6 +196,7 @@ class DirectorLiveViewViewModel(
                     state.copy(exposure = state.exposure.copy(shutterSpeed = "1/$nextDen"))
                 }
             }
+
             DirectorIntent.CycleIso -> {
                 isoIdx = (isoIdx + 1) % ISO_VALUES.size
                 val nextIso = ISO_VALUES[isoIdx]
@@ -196,12 +205,14 @@ class DirectorLiveViewViewModel(
                     state.copy(exposure = state.exposure.copy(iso = "ISO $nextIso"))
                 }
             }
+
             DirectorIntent.CycleWhiteBalance -> {
                 wbIdx = (wbIdx + 1) % WB_PRESETS.size
                 _uiState.update { state ->
                     state.copy(exposure = state.exposure.copy(whiteBalance = WB_PRESETS[wbIdx]))
                 }
             }
+
             DirectorIntent.ToggleLut -> {
                 _uiState.update { state ->
                     state.copy(
@@ -211,6 +222,7 @@ class DirectorLiveViewViewModel(
                     )
                 }
             }
+
             is DirectorIntent.SetLutIntensity -> {
                 _uiState.update { state ->
                     state.copy(
@@ -220,6 +232,7 @@ class DirectorLiveViewViewModel(
                     )
                 }
             }
+
             DirectorIntent.ToggleFocusPeaking -> {
                 _uiState.update { state ->
                     state.copy(
@@ -229,6 +242,7 @@ class DirectorLiveViewViewModel(
                     )
                 }
             }
+
             DirectorIntent.CyclePeakingColor -> {
                 _uiState.update { state ->
                     state.copy(
@@ -238,6 +252,7 @@ class DirectorLiveViewViewModel(
                     )
                 }
             }
+
             DirectorIntent.ToggleFalseColor -> {
                 _uiState.update { state ->
                     state.copy(
@@ -247,6 +262,7 @@ class DirectorLiveViewViewModel(
                     )
                 }
             }
+
             DirectorIntent.ToggleZebra -> {
                 _uiState.update { state ->
                     state.copy(
@@ -256,6 +272,7 @@ class DirectorLiveViewViewModel(
                     )
                 }
             }
+
             DirectorIntent.ToggleGrid -> {
                 _uiState.update { state ->
                     state.copy(
@@ -265,6 +282,7 @@ class DirectorLiveViewViewModel(
                     )
                 }
             }
+
             DirectorIntent.Toggle9x16Crop -> {
                 _uiState.update { state ->
                     state.copy(
@@ -274,6 +292,7 @@ class DirectorLiveViewViewModel(
                     )
                 }
             }
+
             DirectorIntent.ToggleBrightnessBoost -> {
                 _uiState.update { state ->
                     state.copy(isMaxBrightnessBoostEnabled = !state.isMaxBrightnessBoostEnabled)
@@ -284,8 +303,10 @@ class DirectorLiveViewViewModel(
 
     private fun handleTouchAf(nikonX: Int, nikonY: Int) {
         val current = telemetryState
-        val normX = (nikonX.toFloat() / current.cameraCoordMaxWidth.coerceAtLeast(1)).coerceIn(0f, 1f)
-        val normY = (nikonY.toFloat() / current.cameraCoordMaxHeight.coerceAtLeast(1)).coerceIn(0f, 1f)
+        val normX =
+            (nikonX.toFloat() / current.cameraCoordMaxWidth.coerceAtLeast(1)).coerceIn(0f, 1f)
+        val normY =
+            (nikonY.toFloat() / current.cameraCoordMaxHeight.coerceAtLeast(1)).coerceIn(0f, 1f)
 
         telemetryState = current.copy(
             afNormalizedCenterX = normX,
@@ -366,7 +387,6 @@ class DirectorLiveViewViewModel(
 
     override fun onCleared() {
         shutdownSession()
-        super.onCleared()
     }
 
     private fun observeNikonSession() {
@@ -455,9 +475,9 @@ typealias DirectorViewModel = DirectorLiveViewViewModel
  */
 @Composable
 fun DirectorLiveViewScreen(
+    modifier: Modifier = Modifier,
     viewModel: DirectorLiveViewViewModel = viewModel { DirectorLiveViewViewModel() },
     onBrightnessBoostChanged: (Boolean) -> Unit = {},
-    modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val hostView = LocalView.current
@@ -534,6 +554,9 @@ fun DirectorLiveViewScreen(
 
         // LAYER 3 (Z-Index 3): Top & Bottom Cinema Camera Control HUD Overlay
         LiveViewHudOverlay(
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(3f),
             uiState = uiState,
             onToggleRecording = { viewModel.onIntent(DirectorIntent.ToggleRecording) },
             onToggleAfMode = { viewModel.onIntent(DirectorIntent.ToggleAfMode) },
@@ -551,9 +574,6 @@ fun DirectorLiveViewScreen(
             onToggle9x16Crop = { viewModel.onIntent(DirectorIntent.Toggle9x16Crop) },
             onToggleBrightnessBoost = { viewModel.onIntent(DirectorIntent.ToggleBrightnessBoost) },
             onToggleCleanFeed = { viewModel.onIntent(DirectorIntent.ToggleCleanFeed) },
-            modifier = Modifier
-                .fillMaxSize()
-                .zIndex(3f)
         )
     }
 }

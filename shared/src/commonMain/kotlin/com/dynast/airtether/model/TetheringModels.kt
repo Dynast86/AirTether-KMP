@@ -1,5 +1,9 @@
 package com.dynast.airtether.model
 
+import com.dynast.airtether.core.googledrive.auth.GoogleAuthState
+import com.dynast.airtether.core.googledrive.sync.DriveSyncSettings
+import com.dynast.airtether.core.googledrive.sync.DriveUploadStatus
+import com.dynast.airtether.domain.port.LiveViewFramePacket
 import kotlin.math.roundToInt
 
 /**
@@ -151,14 +155,12 @@ data class TetheringUiState(
     val flagFilter: CullingFlag? = null,
     val isPtpConnected: Boolean = false,
     val isLiveViewActive: Boolean = false,
-    val liveViewFrame: com.dynast.airtether.domain.port.LiveViewFramePacket? = null,
+    val liveViewFrame: LiveViewFramePacket? = null,
     val ptpEndpointLabel: String? = null,
     val ptpErrorMessage: String? = null,
-    val googleAuthState: com.dynast.airtether.core.googledrive.auth.GoogleAuthState =
-        com.dynast.airtether.core.googledrive.auth.GoogleAuthState.SignedOut,
-    val driveSyncSettings: com.dynast.airtether.core.googledrive.sync.DriveSyncSettings =
-        com.dynast.airtether.core.googledrive.sync.DriveSyncSettings(),
-    val driveUploadStatuses: Map<String, com.dynast.airtether.core.googledrive.sync.DriveUploadStatus> = emptyMap(),
+    val googleAuthState: GoogleAuthState = GoogleAuthState.SignedOut,
+    val driveSyncSettings: DriveSyncSettings = DriveSyncSettings(),
+    val driveUploadStatuses: Map<String, DriveUploadStatus> = emptyMap(),
     val isGoogleOAuthConfigured: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val isDynamicColorEnabled: Boolean = true,
@@ -168,7 +170,7 @@ data class TetheringUiState(
     val visibleItems: List<TetherMediaItem>
         get() = items.filter { item ->
             (minRatingFilter <= 0 || item.rating >= minRatingFilter) &&
-                (flagFilter == null || item.flag == flagFilter)
+                    (flagFilter == null || item.flag == flagFilter)
         }
 
     val selectedItem: TetherMediaItem?
@@ -182,27 +184,27 @@ data class TetheringUiState(
 
     val driveUploadedCount: Int
         get() = driveUploadStatuses.values.count {
-            it is com.dynast.airtether.core.googledrive.sync.DriveUploadStatus.Uploaded
+            it is DriveUploadStatus.Uploaded
         }
 
     val driveActiveUploadCount: Int
         get() = driveUploadStatuses.values.count {
-            it is com.dynast.airtether.core.googledrive.sync.DriveUploadStatus.Queued ||
-                it is com.dynast.airtether.core.googledrive.sync.DriveUploadStatus.Uploading
+            it is DriveUploadStatus.Queued ||
+                    it is DriveUploadStatus.Uploading
         }
 
     val driveFailedUploadCount: Int
         get() = driveUploadStatuses.values.count {
-            it is com.dynast.airtether.core.googledrive.sync.DriveUploadStatus.Failed
+            it is DriveUploadStatus.Failed
         }
 
-    val selectedDriveUploadStatus: com.dynast.airtether.core.googledrive.sync.DriveUploadStatus?
+    val selectedDriveUploadStatus: DriveUploadStatus?
         get() = selectedItem?.id?.let { driveUploadStatuses[it] }
 
     val latestDriveUploadError: String?
-        get() = (selectedDriveUploadStatus as? com.dynast.airtether.core.googledrive.sync.DriveUploadStatus.Failed)?.reason
+        get() = (selectedDriveUploadStatus as? DriveUploadStatus.Failed)?.reason
             ?: driveUploadStatuses.values
-                .filterIsInstance<com.dynast.airtether.core.googledrive.sync.DriveUploadStatus.Failed>()
+                .filterIsInstance<DriveUploadStatus.Failed>()
                 .lastOrNull()
                 ?.reason
 

@@ -32,6 +32,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Lightweight KMP Virtual Nikon PTP/IP Server (default Port 15740) for testing LiveView and
@@ -104,15 +105,27 @@ class VirtualNikonPtpServer(
     }
 
     suspend fun stop() {
-        _isRunning.value = false
-        runCatching { serverSocket?.close() }
-        runCatching { selectorManager?.close() }
-        acceptJob?.cancelAndJoin()
-        acceptJob = null
-        serverSocket = null
-        selectorManager = null
-        boundPort = null
-        _connectedClients.value = 0
+        withContext(ioDispatcher) {
+            _isRunning.value = false
+            try { serverSocket?.close() } catch (_: Exception) {}
+            try { selectorManager?.close() } catch (_: Exception) {}
+            acceptJob?.cancelAndJoin()
+            acceptJob = null
+            serverSocket = null
+            selectorManager = null
+            boundPort = null
+            _connectedClients.value = 0
+        }
+    }
+
+    /**
+     * Asynchronously stops the server on its internal [ioDispatcher] scope so lifecycle
+     * callbacks (e.g., Activity `onDestroy`) do not cancel shutdown prematurely.
+     */
+    fun stopAsync() {
+        scope.launch {
+            stop()
+        }
     }
 
     /**
@@ -122,6 +135,16 @@ class VirtualNikonPtpServer(
         if (jpegBytes.size < 2) return
         stateMutex.withLock {
             latestFrame = LiveFrameSnapshot(jpegBytes = jpegBytes, width = width, height = height)
+        }
+    }
+
+    /**
+     * Dispatches a LiveView frame update on the server's internal [ioDispatcher] scope.
+     */
+    fun updateLiveViewFrameAsync(jpegBytes: ByteArray, width: Int, height: Int) {
+        if (jpegBytes.size < 2) return
+        scope.launch {
+            updateLiveViewFrame(jpegBytes, width, height)
         }
     }
 
@@ -166,7 +189,7 @@ class VirtualNikonPtpServer(
         } catch (_: Throwable) {
             // Client disconnected
         } finally {
-            runCatching { socket.close() }
+            try { socket.close() } catch (_: Exception) {}
             _connectedClients.update { (it - 1).coerceAtLeast(0) }
         }
     }

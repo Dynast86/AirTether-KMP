@@ -23,6 +23,24 @@
     <string name="ftp_status_starting">FTP 시작 중...</string>
     <string name="ftp_status_stopped">FTP 중지됨</string>
     <string name="ftp_status_error">FTP 오류 • %1$s</string>
+    <string name="top_bar_demo_on">데모 • 활성 ▾</string>
+    <string name="top_bar_demo">데모 ▾</string>
+    <string name="action_load_sample_session">샘플 세션 불러오기</string>
+    <string name="dialog_ftp_guide_title">FTP 서버 및 카메라 연결 가이드</string>
+    <string name="ftp_guide_listening">수신 대기 중 • %1$s</string>
+    <string name="ftp_guide_stopped">서버 중지됨</string>
+    <string name="ftp_guide_endpoint_info">호스트: %1$s   •   포트: %2$d   •   패시브: %3$d</string>
+    <string name="ftp_guide_auth_mode">인증: 익명(아무 아이디/비밀번호 허용) • 모드: 패시브(PASV)</string>
+    <string name="ftp_guide_copied_url">✓ URL 복사됨</string>
+    <string name="ftp_guide_copy_url">ftp://IP:Port 복사</string>
+    <string name="ftp_guide_copied_ip">✓ IP 복사됨</string>
+    <string name="ftp_guide_copy_ip">IP만 복사</string>
+    <string name="ftp_guide_checklist_title">카메라 FTP 설정 체크리스트</string>
+    <string name="ftp_guide_step_1">1. 카메라와 이 기기를 같은 Wi-Fi 또는 핫스팟에 연결하세요.</string>
+    <string name="ftp_guide_step_2">2. FTP 서버 호스트 = %1$s, 포트 = %2$d, 패시브 모드 = ON으로 설정하세요.</string>
+    <string name="ftp_guide_step_3">3. 촬영 후 자동 전송(RAW 또는 JPG)을 활성화하세요.</string>
+    <string name="action_stop_ftp_server">FTP 서버 중지</string>
+    <string name="action_start_ftp_server">FTP 서버 시작</string>
 
     <!-- Appearance & Theme -->
     <string name="theme_auto_short">자동</string>
@@ -49,9 +67,17 @@
     <string name="filmstrip_ingesting_count">%1$d 전송 중</string>
     <string name="filmstrip_ready_count">%1$d 완료</string>
     <string name="filmstrip_empty_filtered">★%1$d 이상 별점의 사진이 없습니다</string>
+    <string name="filmstrip_empty_picked">선별(Pick)된 사진이 없습니다</string>
+    <string name="filmstrip_empty_rejected">제외(Reject)된 사진이 없습니다</string>
     <string name="filmstrip_empty_queue">대기열에 사진이 없습니다</string>
     <string name="action_show_all">전체 보기</string>
     <string name="filter_all">전체</string>
+    <string name="filter_flag_pick">✓ 선별</string>
+    <string name="filter_flag_reject">✕ 제외</string>
+    <string name="badge_flag_pick">선별</string>
+    <string name="badge_flag_reject">제외</string>
+    <string name="badge_format_raw">RAW•%1$s</string>
+    <string name="badge_format_jpg">JPG</string>
     <string name="transfer_ingesting_ftp">FTP 수신 중 (포트 2121)...</string>
     <string name="status_ready">완료</string>
     <string name="action_retry">재시도</string>
@@ -78,12 +104,15 @@
     <string name="viewer_hint_double_tap">더블탭하여 1:1 확대</string>
     <string name="viewer_hint_paused">일시정지 • %1$s</string>
     <string name="viewer_rate_label">별점</string>
+    <string name="viewer_flag_pick">✓ P</string>
+    <string name="viewer_flag_reject">✕ X</string>
     <string name="exif_camera">카메라</string>
     <string name="exif_unknown_body">알 수 없는 바디</string>
     <string name="exif_focal">초점거리</string>
     <string name="exif_aperture">조리개</string>
     <string name="exif_shutter">셔터</string>
     <string name="exif_iso">ISO</string>
+    <string name="exif_iso_value">ISO %1$d</string>
     <string name="exif_asset">파일</string>
     <string name="viewer_empty_title">FTP 포트 2121에서 카메라 사진 수신 대기 중...</string>
     <string name="viewer_empty_subtitle">카메라 셔터를 누르거나 상단의 \'+ FTP 시뮬레이션\'을 탭하세요.</string>
@@ -91,6 +120,7 @@
     <string name="liveview_waiting">GetLiveViewImage (0x9203) JPEG 프레임 대기 중.</string>
     <string name="liveview_badge_res">라이브뷰 • %1$d×%2$d</string>
     <string name="liveview_badge">라이브뷰</string>
+    <string name="cd_nikon_live_view">Nikon PTP 라이브뷰</string>
 
     <!-- Settings Dialog -->
     <string name="settings_title">설정</string>
@@ -105,8 +135,32 @@
     <string name="settings_google_photos_subtitle">Google 계정으로 로그인하여 테더링된 사진을 전용 앨범에 자동 업로드합니다.</string>
     <string name="settings_badge_coming_soon">준비 중</string>
     <string name="settings_google_signin_button">Google 계정으로 로그인</string>
+    <string name="settings_google_signing_in">Google 로그인 중...</string>
+    <string name="settings_google_signout_button">Google Drive 로그아웃</string>
     <string name="settings_google_manage_button">Google 계정 관리</string>
     <string name="settings_google_signin_notice">클라우드 업로드를 활성화하려면 Google OAuth 클라이언트 ID 및 Photos Library API(appendonly) 설정이 필요합니다.</string>
+    <string name="settings_google_oauth_missing">local.properties에 GOOGLE_OAUTH_*_CLIENT_ID를 설정하세요 (docs/GOOGLE_DRIVE_OAUTH_SETUP.md)</string>
+    <string name="settings_google_badge">Google</string>
+    <string name="settings_drive_badge">DRIVE</string>
+    <string name="settings_drive_backup_title">Google Drive 백업</string>
+    <string name="settings_drive_folder_path">내 드라이브 / AirTether / %1$s</string>
+    <string name="settings_drive_badge_auto">AUTO</string>
+    <string name="settings_drive_badge_ready">READY</string>
+    <string name="settings_drive_badge_off">OFF</string>
+    <string name="settings_drive_auto_upload_title">촬영 시 자동 업로드</string>
+    <string name="settings_drive_stats">업로드됨: %1$d • 대기열: %2$d</string>
+    <string name="settings_drive_stats_failed"> • 실패: %1$d</string>
+    <string name="settings_drive_auto_upload_signed_out">RAW / JPG 자동 백업 (로그인 후 활성화)</string>
+    <string name="settings_drive_raw_on">RAW: ON</string>
+    <string name="settings_drive_raw_off">RAW: OFF</string>
+    <string name="settings_drive_jpg_on">JPG: ON</string>
+    <string name="settings_drive_jpg_off">JPG: OFF</string>
+    <string name="settings_drive_upload_selected">선택 사진 업로드</string>
+    <string name="settings_drive_upload_rated">★1+ 사진 업로드</string>
+    <string name="settings_drive_status_queued">대기 중 (Queued)...</string>
+    <string name="settings_drive_status_uploading">업로드 중... %1$d%%</string>
+    <string name="settings_drive_status_uploaded">업로드 완료 (Drive ID: %1$s)</string>
+    <string name="settings_drive_status_failed">업로드 실패: %1$s</string>
     <string name="settings_guest_name">AirTether 게스트</string>
     <string name="settings_guest_email">Google 계정 미연결</string>
     <string name="settings_local_badge">로컬</string>
@@ -114,4 +168,5 @@
     <string name="settings_language_system">자동</string>
     <string name="settings_language_korean">한국어</string>
     <string name="settings_language_english">English</string>
+    <string name="cd_profile_avatar">프로필</string>
 </resources>

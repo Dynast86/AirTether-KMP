@@ -16,8 +16,9 @@ import io.ktor.network.sockets.openWriteChannel
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.ByteWriteChannel
 import io.ktor.utils.io.readAvailable
-import io.ktor.utils.io.readUTF8Line
+import io.ktor.utils.io.readLineStrict
 import io.ktor.utils.io.writeStringUtf8
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -115,9 +116,9 @@ class FtpIngestService(
     }
 
     private fun cleanupSockets() {
-        runCatching { serverSocket?.close() }
+        try { serverSocket?.close() } catch (_: Exception) {}
         serverSocket = null
-        runCatching { selectorManager?.close() }
+        try { selectorManager?.close() } catch (_: Exception) {}
         selectorManager = null
     }
 
@@ -125,103 +126,142 @@ class FtpIngestService(
         controlSocket: Socket,
         selector: SelectorManager,
     ) {
-        val readChannel: ByteReadChannel = controlSocket.openReadChannel()
-        val writeChannel: ByteWriteChannel = controlSocket.openWriteChannel()
-        var passiveServer: ServerSocket? = null
-        var currentDir = "/"
-
-        suspend fun reply(line: String) {
-            writeChannel.writeStringUtf8("$line\r\n")
-            writeChannel.flush()
-        }
-
+        val session = ControlSession(controlSocket, selector)
         try {
-            reply("220 AirTether FTP Ready")
-
-            while (true) {
-                val rawLine = readChannel.readUTF8Line() ?: break
-                val line = rawLine.trim()
-                if (line.isEmpty()) continue
-
-                val spaceIdx = line.indexOf(' ')
-                val cmd = (if (spaceIdx >= 0) line.substring(0, spaceIdx) else line).uppercase()
-                val arg = if (spaceIdx >= 0) line.substring(spaceIdx + 1).trim() else ""
-
-                when (cmd) {
-                    "USER" -> reply("331 User name okay, need password")
-                    "PASS" -> reply("230 User logged in, proceed")
-                    "SYST" -> reply("215 UNIX Type: L8")
-                    "FEAT" -> {
-                        writeChannel.writeStringUtf8("211-Features:\r\n PASV\r\n EPSV\r\n UTF8\r\n SIZE\r\n211 End\r\n")
-                        writeChannel.flush()
-                    }
-                    "OPTS" -> reply("200 Always in UTF8 mode")
-                    "PWD", "XPWD" -> reply("257 \"$currentDir\" is current directory")
-                    "CWD", "XCWD" -> {
-                        currentDir = if (arg.startsWith("/")) arg else "$currentDir/$arg".replace("//", "/")
-                        reply("250 Directory successfully changed")
-                    }
-                    "TYPE" -> reply("200 Type set to $arg")
-                    "NOOP" -> reply("200 OK")
-                    "SIZE" -> reply("550 Could not get file size")
-                    "PASV" -> {
-                        runCatching { passiveServer?.close() }
-                        val dataServer = bindPassiveServer(selector)
-                        passiveServer = dataServer
-                        val dataPort = (dataServer.localAddress as? InetSocketAddress)?.port ?: 0
-                        val hostIp = resolvePasvIp(controlSocket)
-                        val ipParts = hostIp.split('.')
-                        val p1 = dataPort / 256
-                        val p2 = dataPort % 256
-                        reply("227 Entering Passive Mode (${ipParts[0]},${ipParts[1]},${ipParts[2]},${ipParts[3]},$p1,$p2)")
-                    }
-                    "EPSV" -> {
-                        runCatching { passiveServer?.close() }
-                        val dataServer = bindPassiveServer(selector)
-                        passiveServer = dataServer
-                        val dataPort = (dataServer.localAddress as? InetSocketAddress)?.port ?: 0
-                        reply("229 Entering Extended Passive Mode (|||$dataPort|)")
-                    }
-                    "STOR" -> {
-                        val fileName = arg.substringAfterLast('/').substringAfterLast('\\')
-                            .ifBlank { "capture_${++fileCounter}.bin" }
-                        val dataServer = passiveServer
-                        if (dataServer == null) {
-                            reply("425 Use PASV or EPSV first")
-                            continue
-                        }
-                        reply("150 Opening binary mode data connection for $fileName")
-                        val dataSocket = runCatching { dataServer.accept() }.getOrNull()
-                        runCatching { dataServer.close() }
-                        passiveServer = null
-
-                        if (dataSocket == null) {
-                            reply("425 Cannot open data connection")
-                            continue
-                        }
-
-                        val ok = receiveFile(fileName, dataSocket)
-                        runCatching { dataSocket.close() }
-                        if (ok) {
-                            reply("226 Transfer complete")
-                        } else {
-                            reply("451 Requested action aborted: local error in processing")
-                        }
-                    }
-                    "QUIT" -> {
-                        reply("221 Goodbye")
-                        break
-                    }
-                    else -> reply("502 Command not implemented: $cmd")
-                }
-            }
+            session.sendReply("220 AirTether FTP Ready")
+            session.processCommands()
         } catch (_: Throwable) {
             // Control socket closed or interrupted
         } finally {
-            runCatching { passiveServer?.close() }
-            runCatching { controlSocket.close() }
+            session.close()
         }
     }
+
+    private inner class ControlSession(
+        private val controlSocket: Socket,
+        private val selector: SelectorManager,
+    ) {
+        private val readChannel: ByteReadChannel = controlSocket.openReadChannel()
+        private val writeChannel: ByteWriteChannel = controlSocket.openWriteChannel()
+        private var passiveServer: ServerSocket? = null
+        private var currentDir = "/"
+
+        suspend fun sendReply(line: String) {
+            sendRaw("$line\r\n")
+        }
+
+        suspend fun processCommands() {
+            while (true) {
+                val line = readChannel.readLineStrict(limit = MAX_CONTROL_LINE_BYTES)?.trim() ?: break
+                if (line.isEmpty()) continue
+
+                val command = parseFtpCommand(line)
+                if (!dispatchCommand(command.name, command.arg)) break
+            }
+        }
+
+        fun close() {
+            try { passiveServer?.close() } catch (_: Exception) {}
+            passiveServer = null
+            try { controlSocket.close() } catch (_: Exception) {}
+        }
+
+        private suspend fun sendRaw(text: String) {
+            writeChannel.writeStringUtf8(text)
+            writeChannel.flush()
+        }
+
+        private suspend fun dispatchCommand(cmd: String, arg: String): Boolean {
+            when (cmd) {
+                "USER" -> sendReply("331 User name okay, need password")
+                "PASS" -> sendReply("230 User logged in, proceed")
+                "SYST" -> sendReply("215 UNIX Type: L8")
+                "FEAT" -> sendRaw("211-Features:\r\n PASV\r\n EPSV\r\n UTF8\r\n SIZE\r\n211 End\r\n")
+                "OPTS" -> sendReply("200 Always in UTF8 mode")
+                "PWD", "XPWD" -> sendReply("257 \"$currentDir\" is current directory")
+                "CWD", "XCWD" -> handleChangeDirectory(arg)
+                "TYPE" -> sendReply("200 Type set to $arg")
+                "NOOP" -> sendReply("200 OK")
+                "SIZE" -> sendReply("550 Could not get file size")
+                "PASV" -> handlePasv()
+                "EPSV" -> handleEpsv()
+                "STOR" -> handleStor(arg)
+                "QUIT" -> {
+                    sendReply("221 Goodbye")
+                    return false
+                }
+                else -> sendReply("502 Command not implemented: $cmd")
+            }
+            return true
+        }
+
+        private suspend fun handleChangeDirectory(arg: String) {
+            currentDir = if (arg.startsWith("/")) arg else "$currentDir/$arg".replace("//", "/")
+            sendReply("250 Directory successfully changed")
+        }
+
+        private suspend fun openPassiveDataPort(): Int {
+            try { passiveServer?.close() } catch (_: Exception) {}
+            val dataServer = bindPassiveServer(selector)
+            passiveServer = dataServer
+            return (dataServer.localAddress as? InetSocketAddress)?.port ?: 0
+        }
+
+        private suspend fun handlePasv() {
+            val dataPort = openPassiveDataPort()
+            val ipParts = resolvePasvIp(controlSocket).split('.')
+            val p1 = dataPort / 256
+            val p2 = dataPort % 256
+            sendReply("227 Entering Passive Mode (${ipParts[0]},${ipParts[1]},${ipParts[2]},${ipParts[3]},$p1,$p2)")
+        }
+
+        private suspend fun handleEpsv() {
+            val dataPort = openPassiveDataPort()
+            sendReply("229 Entering Extended Passive Mode (|||$dataPort|)")
+        }
+
+        private suspend fun handleStor(arg: String) {
+            val dataServer = passiveServer
+            if (dataServer == null) {
+                sendReply("425 Use PASV or EPSV first")
+                return
+            }
+
+            val fileName = arg.substringAfterLast('/').substringAfterLast('\\')
+                .ifBlank { "capture_${++fileCounter}.bin" }
+            sendReply("150 Opening binary mode data connection for $fileName")
+
+            val dataSocket = acceptAndClosePassiveServer(dataServer)
+            if (dataSocket == null) {
+                sendReply("425 Cannot open data connection")
+                return
+            }
+
+            val ok = receiveFile(fileName, dataSocket)
+            try { dataSocket.close() } catch (_: Exception) {}
+            sendReply(
+                if (ok) "226 Transfer complete" else "451 Requested action aborted: local error in processing"
+            )
+        }
+
+        private suspend fun acceptAndClosePassiveServer(dataServer: ServerSocket): Socket? {
+            val dataSocket = runCatching { dataServer.accept() }.getOrNull()
+            try { dataServer.close() } catch (_: Exception) {}
+            passiveServer = null
+            return dataSocket
+        }
+    }
+
+    private fun parseFtpCommand(line: String): FtpCommand {
+        val spaceIdx = line.indexOf(' ')
+        if (spaceIdx < 0) return FtpCommand(name = line.uppercase(), arg = "")
+        return FtpCommand(
+            name = line.substring(0, spaceIdx).uppercase(),
+            arg = line.substring(spaceIdx + 1).trim(),
+        )
+    }
+
+    private data class FtpCommand(val name: String, val arg: String)
 
     private suspend fun receiveFile(fileName: String, dataSocket: Socket): Boolean {
         val itemId = "ftp-${++fileCounter}-${fileName.hashCode()}"
@@ -267,7 +307,16 @@ class FtpIngestService(
             )
             true
         } catch (t: Throwable) {
-            pendingHandle?.let { runCatching { photoStorage.abortPendingFile(it) } }
+            if (t is CancellationException) throw t
+            pendingHandle?.let { handle ->
+                try {
+                    photoStorage.abortPendingFile(handle)
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Exception) {
+                    // 중단된 임시 파일 정리 실패 무시
+                }
+            }
             _events.emit(IngestionEvent.TransferFailed(itemId, t.message ?: "FTP transfer failed"))
             false
         }
@@ -275,8 +324,12 @@ class FtpIngestService(
 
     private suspend fun bindPassiveServer(selector: SelectorManager): ServerSocket {
         if (passivePort > 0) {
-            runCatching {
+            try {
                 return aSocket(selector).tcp().bind(InetSocketAddress(bindHost, passivePort))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // 지정된 패시브 포트 바인딩 실패 시 임의 포트로 폴백
             }
         }
         return aSocket(selector).tcp().bind(InetSocketAddress(bindHost, 0))
@@ -306,5 +359,9 @@ class FtpIngestService(
             "raf" -> "image/x-fuji-raf"
             else -> "application/octet-stream"
         }
+    }
+
+    private companion object {
+        const val MAX_CONTROL_LINE_BYTES = 4096L
     }
 }

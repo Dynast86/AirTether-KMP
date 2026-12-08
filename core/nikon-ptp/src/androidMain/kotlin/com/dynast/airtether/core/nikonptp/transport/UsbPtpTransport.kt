@@ -87,28 +87,7 @@ class UsbPtpTransport(
                 "No USB Still Image (Class 6/1/1) interface found on ${usbDevice.deviceName}"
             )
 
-        var bulkOut: UsbEndpoint? = null
-        var bulkIn: UsbEndpoint? = null
-        var interruptIn: UsbEndpoint? = null
-
-        for (i in 0 until targetInterface.endpointCount) {
-            val ep = targetInterface.getEndpoint(i)
-            when (ep.type) {
-                UsbConstants.USB_ENDPOINT_XFER_BULK -> {
-                    if (ep.direction == UsbConstants.USB_DIR_OUT) {
-                        bulkOut = ep
-                    } else if (ep.direction == UsbConstants.USB_DIR_IN) {
-                        bulkIn = ep
-                    }
-                }
-
-                UsbConstants.USB_ENDPOINT_XFER_INT -> {
-                    if (ep.direction == UsbConstants.USB_DIR_IN) {
-                        interruptIn = ep
-                    }
-                }
-            }
-        }
+        val endpoints = resolveEndpoints(targetInterface)
 
         val devConnection = checkNotNull(usbManager.openDevice(usbDevice)) {
             "Failed to open UsbDeviceConnection for ${usbDevice.deviceName} (check USB permission)"
@@ -119,9 +98,9 @@ class UsbPtpTransport(
 
         connection = devConnection
         claimedInterface = targetInterface
-        endpointOut = checkNotNull(bulkOut) { "Missing USB Bulk OUT endpoint" }
-        endpointIn = checkNotNull(bulkIn) { "Missing USB Bulk IN endpoint" }
-        endpointInterrupt = interruptIn
+        endpointOut = checkNotNull(endpoints.bulkOut) { "Missing USB Bulk OUT endpoint" }
+        endpointIn = checkNotNull(endpoints.bulkIn) { "Missing USB Bulk IN endpoint" }
+        endpointInterrupt = endpoints.interruptIn
         coalescedBytes = null
         _isConnected.value = true
 
@@ -134,9 +113,9 @@ class UsbPtpTransport(
         interruptPollingJob = null
 
         claimedInterface?.let { iface ->
-            runCatching { connection?.releaseInterface(iface) }
+            try { connection?.releaseInterface(iface) } catch (_: Exception) {}
         }
-        runCatching { connection?.close() }
+        try { connection?.close() } catch (_: Exception) {}
 
         claimedInterface = null
         connection = null
@@ -269,6 +248,35 @@ class UsbPtpTransport(
         containerAssemblyBuffer = expanded
     }
 
+    private data class UsbPtpEndpoints(
+        val bulkOut: UsbEndpoint?,
+        val bulkIn: UsbEndpoint?,
+        val interruptIn: UsbEndpoint?,
+    )
+
+    private fun resolveEndpoints(targetInterface: UsbInterface): UsbPtpEndpoints {
+        var bulkOut: UsbEndpoint? = null
+        var bulkIn: UsbEndpoint? = null
+        var interruptIn: UsbEndpoint? = null
+
+        for (i in 0 until targetInterface.endpointCount) {
+            val ep = targetInterface.getEndpoint(i)
+            when (ep.type) {
+                UsbConstants.USB_ENDPOINT_XFER_BULK -> when (ep.direction) {
+                    UsbConstants.USB_DIR_OUT -> bulkOut = ep
+                    UsbConstants.USB_DIR_IN -> bulkIn = ep
+                }
+
+                UsbConstants.USB_ENDPOINT_XFER_INT -> {
+                    if (ep.direction == UsbConstants.USB_DIR_IN) {
+                        interruptIn = ep
+                    }
+                }
+            }
+        }
+        return UsbPtpEndpoints(bulkOut = bulkOut, bulkIn = bulkIn, interruptIn = interruptIn)
+    }
+
     private fun startInterruptEventReader() {
         val epInt = endpointInterrupt ?: return
         interruptPollingJob?.cancel()
@@ -278,30 +286,35 @@ class UsbPtpTransport(
                 val conn = connection ?: break
                 val n = conn.bulkTransfer(epInt, intBuffer, intBuffer.size, 500)
                 if (n >= PtpConstants.PTP_CONTAINER_HEADER_SIZE) {
-                    runCatching {
-                        val header = PtpPacketSerializer.decodeHeader(intBuffer)
-                        if (header.type == PtpContainerType.EVENT) {
-                            val param = if (n >= 16) {
-                                (intBuffer[12].toInt() and 0xFF) or
-                                        ((intBuffer[13].toInt() and 0xFF) shl 8) or
-                                        ((intBuffer[14].toInt() and 0xFF) shl 16) or
-                                        ((intBuffer[15].toInt() and 0xFF) shl 24)
-                            } else {
-                                0
-                            }
-                            _incomingEvents.tryEmit(
-                                PtpEventPacket(
-                                    eventCode = header.code,
-                                    transactionId = header.transactionId,
-                                    parameter = param.toUInt()
-                                )
-                            )
-                        }
-                    }
+                    emitInterruptEventIfValid(intBuffer, n)
                 } else {
                     delay(25L.milliseconds)
                 }
             }
+        }
+    }
+
+    private fun emitInterruptEventIfValid(intBuffer: ByteArray, length: Int) {
+        try {
+            val header = PtpPacketSerializer.decodeHeader(intBuffer)
+            if (header.type != PtpContainerType.EVENT) return
+            val param = if (length >= 16) {
+                (intBuffer[12].toInt() and 0xFF) or
+                    ((intBuffer[13].toInt() and 0xFF) shl 8) or
+                    ((intBuffer[14].toInt() and 0xFF) shl 16) or
+                    ((intBuffer[15].toInt() and 0xFF) shl 24)
+            } else {
+                0
+            }
+            _incomingEvents.tryEmit(
+                PtpEventPacket(
+                    eventCode = header.code,
+                    transactionId = header.transactionId,
+                    parameter = param.toUInt(),
+                )
+            )
+        } catch (_: Exception) {
+            // Ignore malformed interrupt packet
         }
     }
 

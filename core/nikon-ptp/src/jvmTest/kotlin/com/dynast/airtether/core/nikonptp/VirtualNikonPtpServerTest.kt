@@ -14,12 +14,13 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 class VirtualNikonPtpServerTest {
 
     @Test
     fun streamsLiveViewAndCapturesObjectOverLoopbackTcpIpPtp() = runBlocking {
-        withTimeout(15_000) {
+        withTimeout(15_000.milliseconds) {
             val server = VirtualNikonPtpServer(bindHost = "127.0.0.1", ioDispatcher = Dispatchers.IO)
             val clientScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
             val port = server.start(port = 0).getOrThrow()

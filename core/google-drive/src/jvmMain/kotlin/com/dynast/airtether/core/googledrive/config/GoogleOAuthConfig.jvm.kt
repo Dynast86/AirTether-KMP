@@ -69,7 +69,7 @@ private fun loadClientSecretJsonIfPresent(): DesktopJsonCredentials? {
     for (dir in searchDirs) {
         val match = dir.listFiles { file ->
             file.isFile && file.name.startsWith("client_secret_") && file.name.endsWith(".json")
-        }?.sortedBy { it.name }?.firstOrNull() ?: continue
+        }?.minByOrNull { it.name } ?: continue
         val parsed = runCatching { parseGoogleClientSecretJson(match.readText(Charsets.UTF_8)) }.getOrNull()
         if (parsed != null) return parsed
     }

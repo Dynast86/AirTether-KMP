@@ -72,9 +72,9 @@ class TcpIpPtpTransport(
 
     override suspend fun disconnect() = withContext(ioDispatcher) {
         _isConnected.value = false
-        runCatching { eventSocket?.close() }
-        runCatching { commandSocket?.close() }
-        runCatching { selectorManager?.close() }
+        try { eventSocket?.close() } catch (_: Exception) {}
+        try { commandSocket?.close() } catch (_: Exception) {}
+        try { selectorManager?.close() } catch (_: Exception) {}
         eventSocket = null
         commandSocket = null
         commandReadChannel = null

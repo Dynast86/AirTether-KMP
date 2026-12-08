@@ -53,11 +53,13 @@ class NikonGlSurfaceView(context: Context) : GLSurfaceView(context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val surface = holder?.surface
             if (surface != null && surface.isValid) {
-                runCatching {
+                try {
                     surface.setFrameRate(
                         targetFps,
                         Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE
                     )
+                } catch (_: Exception) {
+                    // 일부 기기 또는 서피스 상태 전환 중 발생하는 프레임레이트 설정 실패 무시
                 }
             }
         }

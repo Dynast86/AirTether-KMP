@@ -7,13 +7,15 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import com.dynast.airtether.core.googledrive.config.AndroidGoogleOAuthContext
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.security.KeyStore
 import java.security.SecureRandom
@@ -65,7 +67,7 @@ object AndroidGoogleOAuthBridge {
 
     fun handleRedirectUri(uri: Uri): Boolean {
         val deferred = pendingCallback ?: return false
-        val expectedRedirect = Uri.parse(AndroidGoogleOAuthContext.configuredRedirectUri)
+        val expectedRedirect = AndroidGoogleOAuthContext.configuredRedirectUri.toUri()
         if (uri.scheme != expectedRedirect.scheme) return false
         if (!expectedRedirect.path.isNullOrEmpty() && uri.path != expectedRedirect.path) return false
 
@@ -89,14 +91,11 @@ object AndroidGoogleOAuthBridge {
         }
         return false
     }
-
-    fun cancelPendingIfActive() {
-        pendingCallback?.takeIf { !it.isCompleted }?.complete(OAuthCallbackResult.Cancelled)
-        pendingCallback = null
-    }
 }
 
-private class AndroidCustomTabsBrowserLauncher : GoogleAuthBrowserLauncher {
+private class AndroidCustomTabsBrowserLauncher(
+    private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main,
+) : GoogleAuthBrowserLauncher {
     override suspend fun launchAndAwaitCallback(
         authUrl: String,
         redirectUri: String,
@@ -106,15 +105,16 @@ private class AndroidCustomTabsBrowserLauncher : GoogleAuthBrowserLauncher {
             ?: return OAuthCallbackResult.Error("android_context_missing", "Android context is not initialized")
 
         val deferred = AndroidGoogleOAuthBridge.createPendingCallback()
-        withContext(Dispatchers.Main) {
+        withContext(mainDispatcher) {
+            val authUri = authUrl.toUri()
             runCatching {
                 val customTabsIntent = CustomTabsIntent.Builder()
                     .setShowTitle(true)
                     .build()
                 customTabsIntent.intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                customTabsIntent.launchUrl(context, Uri.parse(authUrl))
+                customTabsIntent.launchUrl(context, authUri)
             }.onFailure {
-                val fallback = Intent(Intent.ACTION_VIEW, Uri.parse(authUrl)).apply {
+                val fallback = Intent(Intent.ACTION_VIEW, authUri).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 context.startActivity(fallback)
@@ -130,10 +130,12 @@ actual fun createPlatformAuthBrowserLauncher(): GoogleAuthBrowserLauncher =
 /**
  * Encrypts OAuth tokens using an Android Keystore AES-256-GCM key before persisting to SharedPreferences.
  */
-private class AndroidKeystoreTokenStore : OAuthTokenStore {
+private class AndroidKeystoreTokenStore(
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+) : OAuthTokenStore {
     private val json = Json { ignoreUnknownKeys = true }
 
-    override suspend fun load(): GoogleOAuthTokens? = withContext(Dispatchers.IO) {
+    override suspend fun load(): GoogleOAuthTokens? = withContext(ioDispatcher) {
         val prefs = prefs() ?: return@withContext null
         val encoded = prefs.getString(KEY_ENCRYPTED_TOKENS, null) ?: return@withContext null
         runCatching {
@@ -148,7 +150,7 @@ private class AndroidKeystoreTokenStore : OAuthTokenStore {
         }.getOrNull()
     }
 
-    override suspend fun save(tokens: GoogleOAuthTokens) = withContext(Dispatchers.IO) {
+    override suspend fun save(tokens: GoogleOAuthTokens) = withContext(ioDispatcher) {
         val prefs = prefs() ?: return@withContext
         val plainBytes = json.encodeToString(tokens).encodeToByteArray()
         val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -158,13 +160,13 @@ private class AndroidKeystoreTokenStore : OAuthTokenStore {
         val combined = ByteArray(iv.size + encrypted.size)
         iv.copyInto(combined, destinationOffset = 0)
         encrypted.copyInto(combined, destinationOffset = iv.size)
-        prefs.edit()
-            .putString(KEY_ENCRYPTED_TOKENS, Base64.encodeToString(combined, Base64.NO_WRAP))
-            .apply()
+        prefs.edit {
+            putString(KEY_ENCRYPTED_TOKENS, Base64.encodeToString(combined, Base64.NO_WRAP))
+        }
     }
 
-    override suspend fun clear() = withContext(Dispatchers.IO) {
-        prefs()?.edit()?.remove(KEY_ENCRYPTED_TOKENS)?.apply()
+    override suspend fun clear() = withContext(ioDispatcher) {
+        prefs()?.edit { remove(KEY_ENCRYPTED_TOKENS) }
         Unit
     }
 
@@ -176,6 +178,7 @@ private class AndroidKeystoreTokenStore : OAuthTokenStore {
         (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
 
         val keyGen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
+        @Suppress("kotlin:S6288") // Background FTP auto-upload & startup restore require non-interactive decryption
         val spec = KeyGenParameterSpec.Builder(
             KEY_ALIAS,
             KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
