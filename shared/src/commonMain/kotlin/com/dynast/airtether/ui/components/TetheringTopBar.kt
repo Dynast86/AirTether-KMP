@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -14,8 +15,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -30,6 +31,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -60,6 +63,7 @@ fun TetheringTopBar(
     onToggleLiveFollow: () -> Unit,
     onToggleExifOverlay: () -> Unit,
     onSimulateIncomingPhoto: () -> Unit,
+    onLoadDemoSession: () -> Unit = {},
     onToggleServerStatus: () -> Unit,
     onUpdateSessionName: (String) -> Unit,
     onClearMockItems: () -> Unit,
@@ -75,6 +79,26 @@ fun TetheringTopBar(
     var isConnectingWifiPtp by remember { mutableStateOf(false) }
     var draftPtpHost by remember { mutableStateOf("192.168.0.") }
     var draftPtpPort by remember { mutableStateOf("15740") }
+    var isFtpGuideOpen by remember { mutableStateOf(false) }
+    var isDemoMenuExpanded by remember { mutableStateOf(false) }
+    var copiedLabel by remember { mutableStateOf<String?>(null) }
+    val clipboardManager = LocalClipboardManager.current
+
+    if (isFtpGuideOpen) {
+        FtpConnectionGuideDialog(
+            serverStatus = serverStatus,
+            copiedLabel = copiedLabel,
+            onCopy = { label, value ->
+                clipboardManager.setText(AnnotatedString(value))
+                copiedLabel = label
+            },
+            onToggleServerStatus = onToggleServerStatus,
+            onDismiss = {
+                isFtpGuideOpen = false
+                copiedLabel = null
+            }
+        )
+    }
 
     if (isConnectingWifiPtp) {
         AlertDialog(
@@ -296,7 +320,7 @@ fun TetheringTopBar(
 
                 FtpServerStatusBadge(
                     serverStatus = serverStatus,
-                    onClick = onToggleServerStatus
+                    onClick = { isFtpGuideOpen = true }
                 )
 
                 PtpStatusChip(
@@ -305,30 +329,11 @@ fun TetheringTopBar(
                 )
             }
 
-            // Right: Clear Sample, LiveView, Shutter, Simulate Shot, Live Follow, EXIF HUD
+            // Right: Phone Cam, Wi-Fi PTP, LiveView, Shutter, Demo Menu, Live Follow, EXIF HUD
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (hasMockItems) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(StudioSurfaceVariant)
-                            .border(1.dp, StudioBorder, RoundedCornerShape(8.dp))
-                            .clickable(onClick = onClearMockItems)
-                            .padding(horizontal = 10.dp, vertical = 7.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "Clear Sample",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = StudioTextSecondary
-                        )
-                    }
-                }
-
                 if (onOpenVirtualCamera != null) {
                     Box(
                         modifier = Modifier
@@ -393,20 +398,78 @@ fun TetheringTopBar(
                     }
                 }
 
-                FilledTonalButton(
-                    onClick = onSimulateIncomingPhoto,
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = StudioPrimary.copy(alpha = 0.16f),
-                        contentColor = StudioPrimary
-                    ),
-                    modifier = Modifier.height(34.dp)
-                ) {
-                    Text(
-                        text = "+ Simulate FTP Shot",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                // Demo / Simulation Dropdown Menu (separated from production UI)
+                Box {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(
+                                if (hasMockItems) StudioWarning.copy(alpha = 0.14f) else StudioSurfaceVariant
+                            )
+                            .border(
+                                1.dp,
+                                if (hasMockItems) StudioWarning.copy(alpha = 0.55f) else StudioBorder,
+                                RoundedCornerShape(8.dp)
+                            )
+                            .clickable { isDemoMenuExpanded = true }
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (hasMockItems) "DEMO • ON ▾" else "DEMO ▾",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (hasMockItems) StudioWarning else StudioTextSecondary
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = isDemoMenuExpanded,
+                        onDismissRequest = { isDemoMenuExpanded = false },
+                        containerColor = StudioSurface,
+                    ) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = "+ Simulate FTP Shot",
+                                    fontSize = 12.sp,
+                                    color = StudioPrimary,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            },
+                            onClick = {
+                                isDemoMenuExpanded = false
+                                onSimulateIncomingPhoto()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = "Load Sample Session",
+                                    fontSize = 12.sp,
+                                    color = StudioTextPrimary
+                                )
+                            },
+                            onClick = {
+                                isDemoMenuExpanded = false
+                                onLoadDemoSession()
+                            }
+                        )
+                        if (hasMockItems) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = "Clear Sample Items",
+                                        fontSize = 12.sp,
+                                        color = StudioDanger
+                                    )
+                                },
+                                onClick = {
+                                    isDemoMenuExpanded = false
+                                    onClearMockItems()
+                                }
+                            )
+                        }
+                    }
                 }
 
                 LiveFollowToggleChip(
@@ -618,4 +681,146 @@ private fun ExifToggleChip(
             color = textColor
         )
     }
+}
+
+@Composable
+private fun FtpConnectionGuideDialog(
+    serverStatus: ServerStatus,
+    copiedLabel: String?,
+    onCopy: (label: String, value: String) -> Unit,
+    onToggleServerStatus: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val running = serverStatus as? ServerStatus.Running
+    val ip = running?.ipAddress ?: "192.168.43.1"
+    val port = running?.port ?: 2121
+    val endpoint = "ftp://$ip:$port"
+    val isRunning = running != null
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = StudioSurface,
+        titleContentColor = StudioTextPrimary,
+        textContentColor = StudioTextSecondary,
+        title = {
+            Text(
+                text = "FTP Server & Camera Setup Guide",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Status + Endpoint card
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(StudioSurfaceVariant)
+                        .border(1.dp, StudioBorder, RoundedCornerShape(8.dp))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = if (isRunning) "LISTENING • $endpoint" else "SERVER STOPPED",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        color = if (isRunning) StudioSecondary else StudioWarning
+                    )
+                    Text(
+                        text = "Host: $ip   •   Port: $port   •   Passive: 2122",
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                        color = StudioTextPrimary
+                    )
+                    Text(
+                        text = "Auth: Anonymous (any username/password accepted) • Mode: Passive (PASV)",
+                        fontSize = 11.sp,
+                        color = StudioTextSecondary
+                    )
+                }
+
+                // Copy buttons
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(StudioPrimary.copy(alpha = 0.16f))
+                            .border(1.dp, StudioPrimary.copy(alpha = 0.55f), RoundedCornerShape(7.dp))
+                            .clickable { onCopy("URL", endpoint) }
+                            .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (copiedLabel == "URL") "✓ Copied URL" else "Copy ftp://IP:Port",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = StudioPrimary
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(StudioSurfaceVariant)
+                            .border(1.dp, StudioBorder, RoundedCornerShape(7.dp))
+                            .clickable { onCopy("IP", ip) }
+                            .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (copiedLabel == "IP") "✓ Copied IP" else "Copy IP Only",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = StudioTextPrimary
+                        )
+                    }
+                }
+
+                // Quick camera checklist
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        text = "Camera FTP Checklist",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = StudioTextPrimary
+                    )
+                    Text(
+                        text = "1. Connect camera and this device to the same Wi-Fi / Hotspot.",
+                        fontSize = 11.sp,
+                        color = StudioTextSecondary
+                    )
+                    Text(
+                        text = "2. Set FTP Server Host = $ip, Port = $port, Passive Mode = ON.",
+                        fontSize = 11.sp,
+                        color = StudioTextSecondary
+                    )
+                    Text(
+                        text = "3. Enable Auto Transfer after Shooting (RAW or JPG).",
+                        fontSize = 11.sp,
+                        color = StudioTextSecondary
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onToggleServerStatus) {
+                Text(
+                    text = if (isRunning) "Stop FTP Server" else "Start FTP Server",
+                    color = if (isRunning) StudioDanger else StudioSecondary,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Close", color = StudioTextSecondary)
+            }
+        }
+    )
 }

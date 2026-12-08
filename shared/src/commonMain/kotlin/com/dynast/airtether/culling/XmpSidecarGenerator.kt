@@ -1,10 +1,13 @@
 package com.dynast.airtether.culling
 
+import com.dynast.airtether.model.ColorLabel
+import com.dynast.airtether.model.CullingFlag
 import com.dynast.airtether.model.TetherMediaItem
 
 /**
  * Generates Adobe Lightroom / Capture One compatible XMP sidecar XML (`*.xmp`)
- * containing star ratings (`xmp:Rating`) and basic EXIF metadata.
+ * containing star ratings (`xmp:Rating`), color labels (`xmp:Label`), pick/reject
+ * flags (`xmpDM:good`), and basic EXIF metadata.
  */
 object XmpSidecarGenerator {
 
@@ -17,6 +20,12 @@ object XmpSidecarGenerator {
         val focal = escapeXml(exif?.focalLength?.removeSuffix("mm") ?: "")
         val iso = exif?.iso ?: 0
         val fileName = escapeXml(item.fileName)
+        val labelName = item.colorLabel.takeIf { it != ColorLabel.NONE }?.xmpName.orEmpty()
+        val xmpDmGood = when (item.flag) {
+            CullingFlag.PICK -> "true"
+            CullingFlag.REJECT -> "false"
+            CullingFlag.UNFLAGGED -> null
+        }
 
         return buildString {
             appendLine("""<?xml version="1.0" encoding="UTF-8"?>""")
@@ -24,10 +33,19 @@ object XmpSidecarGenerator {
             appendLine(""" <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">""")
             appendLine("""  <rdf:Description rdf:about="$fileName"""")
             appendLine("""    xmlns:xmp="http://ns.adobe.com/xap/1.0/"""")
+            if (xmpDmGood != null) {
+                appendLine("""    xmlns:xmpDM="http://ns.adobe.com/xmp/1.0/DynamicMedia/"""")
+            }
             appendLine("""    xmlns:tiff="http://ns.adobe.com/tiff/1.0/"""")
             appendLine("""    xmlns:exif="http://ns.adobe.com/exif/1.0/"""")
             appendLine("""    xmp:CreatorTool="AirTether-KMP"""")
             appendLine("""    xmp:Rating="$rating"""")
+            if (labelName.isNotEmpty()) {
+                appendLine("""    xmp:Label="${escapeXml(labelName)}"""")
+            }
+            if (xmpDmGood != null) {
+                appendLine("""    xmpDM:good="$xmpDmGood"""")
+            }
             if (exif != null) {
                 appendLine("""    tiff:Model="$cameraModel"""")
                 if (shutter.isNotEmpty()) appendLine("""    exif:ExposureTime="$shutter"""")

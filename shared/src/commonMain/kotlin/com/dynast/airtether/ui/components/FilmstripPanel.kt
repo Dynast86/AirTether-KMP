@@ -38,9 +38,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.dynast.airtether.model.ColorLabel
+import com.dynast.airtether.model.CullingFlag
 import com.dynast.airtether.model.TetherMediaItem
 import com.dynast.airtether.model.TransferStatus
-import com.dynast.airtether.ui.util.loadImageBitmapFromUri
+import com.dynast.airtether.ui.util.ImageBitmapCache
 import com.dynast.airtether.ui.theme.StudioBackground
 import com.dynast.airtether.ui.theme.StudioBorder
 import com.dynast.airtether.ui.theme.StudioDanger
@@ -51,6 +53,7 @@ import com.dynast.airtether.ui.theme.StudioSurfaceVariant
 import com.dynast.airtether.ui.theme.StudioTextPrimary
 import com.dynast.airtether.ui.theme.StudioTextSecondary
 import com.dynast.airtether.ui.theme.StudioWarning
+import androidx.compose.foundation.shape.CircleShape
 
 @Composable
 fun FilmstripPanel(
@@ -59,9 +62,11 @@ fun FilmstripPanel(
     completedCount: Int,
     transferringCount: Int,
     minRatingFilter: Int,
+    flagFilter: CullingFlag?,
     onSetRatingFilter: (Int) -> Unit,
+    onSetFlagFilter: (CullingFlag?) -> Unit,
     onSelectItem: (String) -> Unit,
-    onUpdateRating: (String, Int) -> Unit,
+    onUpdateRating: (String, Int, Boolean) -> Unit,
     onRetryTransfer: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -108,14 +113,17 @@ fun FilmstripPanel(
                 }
             }
 
-            // Star Rating Filter Bar
+            // Star Rating & Flag Filter Bar
             RatingFilterBar(
                 minRatingFilter = minRatingFilter,
-                onSelectFilter = onSetRatingFilter
+                flagFilter = flagFilter,
+                onSelectFilter = onSetRatingFilter,
+                onSelectFlagFilter = onSetFlagFilter
             )
 
             // LazyColumn Filmstrip List or Empty State
             if (items.isEmpty()) {
+                val hasActiveFilter = minRatingFilter > 0 || flagFilter != null
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -128,22 +136,26 @@ fun FilmstripPanel(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = if (minRatingFilter > 0) {
-                                "No photos with ★$minRatingFilter+ rating"
-                            } else {
-                                "No photos in queue"
+                            text = when {
+                                flagFilter == CullingFlag.PICK -> "No Picked photos match filter"
+                                flagFilter == CullingFlag.REJECT -> "No Rejected photos match filter"
+                                minRatingFilter > 0 -> "No photos with ★$minRatingFilter+ rating"
+                                else -> "Waiting for incoming photos"
                             },
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
                             color = StudioTextSecondary
                         )
-                        if (minRatingFilter > 0) {
+                        if (hasActiveFilter) {
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
                                     .background(StudioPrimary.copy(alpha = 0.16f))
                                     .border(1.dp, StudioPrimary.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
-                                    .clickable { onSetRatingFilter(0) }
+                                    .clickable {
+                                        onSetRatingFilter(0)
+                                        if (flagFilter != null) onSetFlagFilter(null)
+                                    }
                                     .padding(horizontal = 10.dp, vertical = 5.dp)
                             ) {
                                 Text(
@@ -175,7 +187,7 @@ fun FilmstripPanel(
                             isSelected = isSelected,
                             isLatest = isLatest,
                             onClick = { onSelectItem(item.id) },
-                            onRatingSelect = { star -> onUpdateRating(item.id, star) },
+                            onRatingChange = { star, toggle -> onUpdateRating(item.id, star, toggle) },
                             onRetry = { onRetryTransfer(item.id) }
                         )
                     }
@@ -188,52 +200,114 @@ fun FilmstripPanel(
 @Composable
 private fun RatingFilterBar(
     minRatingFilter: Int,
-    onSelectFilter: (Int) -> Unit
+    flagFilter: CullingFlag?,
+    onSelectFilter: (Int) -> Unit,
+    onSelectFlagFilter: (CullingFlag?) -> Unit,
 ) {
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(StudioBackground.copy(alpha = 0.5f))
             .border(width = 1.dp, color = StudioBorder)
             .padding(horizontal = 10.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        val options = listOf(0, 1, 2, 3, 4, 5)
-        options.forEach { rating ->
-            val isSelected = minRatingFilter == rating
-            val accentColor = if (rating == 0) StudioPrimary else StudioWarning
-            val bgColor = if (isSelected) accentColor.copy(alpha = 0.18f) else StudioSurfaceVariant
-            val borderColor = if (isSelected) accentColor.copy(alpha = 0.6f) else StudioBorder
-            val textColor = if (isSelected) accentColor else StudioTextSecondary
-            val label = when (rating) {
-                0 -> "ALL"
-                5 -> "★5"
-                else -> "★$rating+"
-            }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val options = listOf(0, 1, 2, 3, 4, 5)
+            options.forEach { rating ->
+                val isSelected = minRatingFilter == rating
+                val accentColor = if (rating == 0) StudioPrimary else StudioWarning
+                val bgColor = if (isSelected) accentColor.copy(alpha = 0.18f) else StudioSurfaceVariant
+                val borderColor = if (isSelected) accentColor.copy(alpha = 0.6f) else StudioBorder
+                val textColor = if (isSelected) accentColor else StudioTextSecondary
+                val label = when (rating) {
+                    0 -> "ALL"
+                    5 -> "★5"
+                    else -> "★$rating+"
+                }
 
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(5.dp))
-                    .background(bgColor)
-                    .border(1.dp, borderColor, RoundedCornerShape(5.dp))
-                    .clickable {
-                        val next = if (isSelected && rating != 0) 0 else rating
-                        onSelectFilter(next)
-                    }
-                    .padding(vertical = 4.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = label,
-                    fontSize = 10.sp,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    color = textColor,
-                    maxLines = 1
-                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(bgColor)
+                        .border(1.dp, borderColor, RoundedCornerShape(5.dp))
+                        .clickable {
+                            val next = if (isSelected && rating != 0) 0 else rating
+                            onSelectFilter(next)
+                        }
+                        .padding(vertical = 4.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label,
+                        fontSize = 10.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = textColor,
+                        maxLines = 1
+                    )
+                }
             }
         }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FlagFilterChip(
+                label = "ALL FLAGS",
+                selected = flagFilter == null,
+                accentColor = StudioPrimary,
+                onClick = { onSelectFlagFilter(null) },
+                modifier = Modifier.weight(1f)
+            )
+            FlagFilterChip(
+                label = "✓ PICK",
+                selected = flagFilter == CullingFlag.PICK,
+                accentColor = StudioSecondary,
+                onClick = { onSelectFlagFilter(CullingFlag.PICK) },
+                modifier = Modifier.weight(1f)
+            )
+            FlagFilterChip(
+                label = "✕ REJECT",
+                selected = flagFilter == CullingFlag.REJECT,
+                accentColor = StudioDanger,
+                onClick = { onSelectFlagFilter(CullingFlag.REJECT) },
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun FlagFilterChip(
+    label: String,
+    selected: Boolean,
+    accentColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(5.dp))
+            .background(if (selected) accentColor.copy(alpha = 0.18f) else StudioSurfaceVariant)
+            .border(1.dp, if (selected) accentColor.copy(alpha = 0.6f) else StudioBorder, RoundedCornerShape(5.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 3.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            fontSize = 9.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) accentColor else StudioTextSecondary,
+            maxLines = 1
+        )
     }
 }
 
@@ -243,7 +317,7 @@ private fun FilmstripItemCard(
     isSelected: Boolean,
     isLatest: Boolean,
     onClick: () -> Unit,
-    onRatingSelect: (Int) -> Unit,
+    onRatingChange: (Int, Boolean) -> Unit,
     onRetry: () -> Unit
 ) {
     val borderColor = when {
@@ -375,28 +449,55 @@ private fun FilmstripItemCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Star Rating Culling Row
-                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        for (star in 1..5) {
-                            val filled = star <= item.rating
-                            Text(
-                                text = if (filled) "★" else "☆",
-                                fontSize = 13.sp,
-                                color = if (filled) StudioWarning else StudioTextSecondary.copy(alpha = 0.55f),
+                    // Star Rating Culling Row (0..5 with clear button, drag scrub, and wheel scroll)
+                    StarRatingControl(
+                        rating = item.rating,
+                        onRatingChange = onRatingChange,
+                        starFontSize = 13.sp,
+                        compact = true,
+                        showAlwaysZeroButton = false,
+                    )
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (item.colorLabel != ColorLabel.NONE) {
+                            Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .clickable { onRatingSelect(star) }
-                                    .padding(horizontal = 2.dp)
+                                    .size(9.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(item.colorLabel.colorHex))
+                                    .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
                             )
                         }
+                        when (item.flag) {
+                            CullingFlag.PICK -> {
+                                Text(
+                                    text = "PICK",
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = StudioSecondary
+                                )
+                            }
+                            CullingFlag.REJECT -> {
+                                Text(
+                                    text = "REJ",
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = StudioDanger
+                                )
+                            }
+                            CullingFlag.UNFLAGGED -> {
+                                Text(
+                                    text = "READY",
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = StudioTextSecondary
+                                )
+                            }
+                        }
                     }
-
-                    Text(
-                        text = "PREVIEW READY",
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = StudioSecondary
-                    )
                 }
             }
 
@@ -443,7 +544,11 @@ private fun ThumbnailPreviewBox(
     val accent = Color(item.previewAccentHex)
     val thumbnailBitmap by produceState<ImageBitmap?>(initialValue = null, key1 = item.displayUri) {
         val uri = item.displayUri
-        value = if (uri != null) loadImageBitmapFromUri(uri) else null
+        value = if (uri != null) {
+            ImageBitmapCache.load(uri, ImageBitmapCache.THUMBNAIL_MAX_DIM_PX)
+        } else {
+            null
+        }
     }
     Box(
         modifier = Modifier

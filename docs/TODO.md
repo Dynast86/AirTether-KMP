@@ -27,9 +27,9 @@
 
 ## P1. 데이터 계층 · 메모리 · 성능 고도화
 
-- [ ] **이미지 로딩 및 캐싱 최적화 (Coil 3 Multiplatform 도입)**
-  - `AGENTS.md` 스펙에 맞춰 Coil 3 또는 다운샘플링 + LRU 메모리/디스크 캐시 도입.
-  - 수백~수천 장 촬영 시 필름스트립 썸네일 스크롤 성능 확보 및 OOM 방지.
+- [x] **이미지 로딩 및 캐싱 최적화 (다운샘플링 + 멀티티어 LRU 메모리 캐시 도입)**
+  - `ImageBitmapCache` (`LruByteCache` 24MB 썸네일 / 96MB 뷰어 2단계 바이트 예산 + 동시 요청 코얼레싱) 구현.
+  - Android (`BitmapFactory` 2-pass `inSampleSize` + 썸네일 `RGB_565`), JVM/iOS (Skia `Surface` 리샘플링) 적용.
 - [ ] **컬링 저장소 Room KMP(SQLite) 전환 및 세션 분리**
   - 현재 `LocalCullingRepository`는 `culling_index.tsv` 전체를 매 변경마다 덮어쓰는 구조.
   - 대량 사진 인덱싱, 필터링/정렬 성능, 동시성 안전성 및 다중 세션 이력 관리를 위해 Room KMP 마이그레이션 검토 및 구현.
@@ -41,20 +41,21 @@
 
 ## P2. 기능 확장 & 사용자 경험(UX) 개선
 
-- [ ] **프로덕션 초기 상태와 데모/시뮬레이션 모드 분리**
-  - 현재 `App.kt`에서 `autoSimulateInitialTransfer = true`로 고정되어 앱 시작 시 샘플 전송이 자동 실행됨.
-  - 기본 실행은 실제 빈 세션/이전 세션 복원으로 두고, 샘플 시뮬레이션은 디버그/데모 옵션으로 분리.
+- [x] **프로덕션 초기 상태와 데모/시뮬레이션 모드 분리**
+  - `App.kt` 및 `TetheringViewModel` 기본값을 `autoSimulateInitialTransfer = false`, `seedMockItems = false`로 변경하여 빈 세션/이전 세션 복원으로 시작.
+  - TopBar `DEMO ▾` 드롭다운 메뉴(`+ Simulate FTP Shot`, `Load Sample Session`, `Clear Sample Items`) 및 빈 화면 데모 로더로 분리.
 - [x] **무선 PTP/IP (Wi-Fi, Port 15740) 및 테스트용 가상 폰 카메라 (`Phone -> Desktop/Tablet`)**
   - `VirtualNikonPtpServer` (`:core:nikon-ptp`) + Android Camera2 기반 `VirtualCameraActivity` (`:androidApp` `Phone Cam` 버튼) 구현.
   - `AirTetherRuntime.connectWifiPtp` + `TetheringTopBar` `Wi-Fi PTP` IP/Port 연결 다이얼로그 구현 (`VirtualNikonPtpServerTest` 루프백 LiveView/셔터/사진 수신 E2E 검증 완료).
   - *(추후 실제 Nikon Wi-Fi 바디 연동 시 표준 PTP/IP Init Command/Event 핸드셰이크 보완 예정)*
-- [ ] **컬링 & 뷰어 기능 고도화**
-  - Pick/Reject 플래그 및 컬러 라벨(Color Label) 지원 (XMP 사이드카 반영 포함).
-  - Desktop / 태블릿 외장 키보드 단축키 (`1~5` 별점, 방향키 이동, `Space` 1:1 줌, `E` EXIF 토글).
-  - 히스토그램 및 하이라이트 클리핑 / 포커스 피킹 오버레이 옵션.
+- [x] **컬링 & 뷰어 기능 고도화 (1차: 별점 0~5 스크롤·드래그, Pick/Reject, 컬러 라벨, 키보드 단축키)**
+  - `StarRatingControl`: 별점 `0`(제거) 버튼, 가로 드래그 스크럽, 마우스 휠/트랙패드 스크롤 증감(`0..5`) 지원.
+  - Pick/Reject 플래그(`CullingFlag`) & 컬러 라벨(`ColorLabel`) + 필름스트립 필터 + XMP(`xmp:Label`, `xmpDM:good`) 반영.
+  - Desktop / 태블릿 외장 키보드 단축키 (`0~5` 별점, `P`/`X`/`U` 플래그, `6~9` 컬러 라벨, 방향키 이동, `Space` 1:1 줌, `E` EXIF 토글, `F` Live Follow 토글).
+  - *(히스토그램 / 하이라이트 클리핑 / 포커스 피킹 오버레이는 추후 2차 진행)*
 - [ ] **반응형 레이아웃 & FTP 연결 가이드 UI**
-  - 현재 태블릿 가로(28% / 72%) 고정 레이아웃을 모바일/세로 화면에서도 사용 가능하도록 반응형 대응.
-  - TopBar 또는 연결 패널에 FTP IP/포트 복사 버튼 및 카메라 설정 안내(인증/익명 옵션 포함) 추가.
+  - [x] TopBar FTP 상태 배지 클릭 시 **FTP 연결 가이드 다이얼로그** (`ftp://IP:2121` / IP 복사 버튼, 서버 시작/중지, 카메라 체크리스트) 구현.
+  - [ ] 모바일/세로 화면 대응 반응형 레이아웃.
 - [ ] **`:app-director` 시네마 모니터 모듈 통합 방향 확정**
   - `:app-director`의 OpenGL ES 3.0 3D LUT / 텔레메트리 HUD를 별도 앱으로 유지할지, `:shared` 메인 앱의 LiveView 모드로 통합할지 결정 후 정리.
 

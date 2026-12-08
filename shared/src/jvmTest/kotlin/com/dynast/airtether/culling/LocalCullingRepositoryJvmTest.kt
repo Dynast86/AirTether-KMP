@@ -33,17 +33,24 @@ class LocalCullingRepositoryJvmTest {
 
             repo1.upsertItem(item)
             repo1.updateRating("item-1001", 4)
+            repo1.updateFlag("item-1001", com.dynast.airtether.model.CullingFlag.PICK)
+            repo1.updateColorLabel("item-1001", com.dynast.airtether.model.ColorLabel.BLUE)
 
             // Verify sidecar .xmp created beside original photo
             val xmpFile = File(tempDir, "DSC_1001.xmp")
             assertTrue(xmpFile.exists())
-            assertTrue(xmpFile.readText().contains("""xmp:Rating="4""""))
+            val xmpText = xmpFile.readText()
+            assertTrue(xmpText.contains("""xmp:Rating="4""""))
+            assertTrue(xmpText.contains("""xmp:Label="Blue""""))
+            assertTrue(xmpText.contains("""xmpDM:good="true""""))
 
             // Simulate app restart by creating a new repository instance
             val repo2 = LocalCullingRepository(dbDir.absolutePath)
             val restored = repo2.observeItems().first()
             assertEquals(1, restored.size)
             assertEquals(4, restored.first().rating)
+            assertEquals(com.dynast.airtether.model.CullingFlag.PICK, restored.first().flag)
+            assertEquals(com.dynast.airtether.model.ColorLabel.BLUE, restored.first().colorLabel)
             assertEquals("Nikon Z8", restored.first().exifMetadata?.cameraModel)
         } finally {
             tempDir.deleteRecursively()

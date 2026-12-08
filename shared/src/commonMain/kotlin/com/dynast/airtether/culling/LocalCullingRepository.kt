@@ -1,6 +1,8 @@
 package com.dynast.airtether.culling
 
 import com.dynast.airtether.domain.port.CullingRepository
+import com.dynast.airtether.model.ColorLabel
+import com.dynast.airtether.model.CullingFlag
 import com.dynast.airtether.model.ExifMetadata
 import com.dynast.airtether.model.TetherMediaItem
 import com.dynast.airtether.model.TransferStatus
@@ -16,7 +18,8 @@ import kotlinx.io.writeString
 
 /**
  * Multiplatform disk-backed [CullingRepository] using `kotlinx-io` [SystemFileSystem].
- * Persists culled items & ratings across app restarts and writes `.xmp` sidecars.
+ * Persists culled items, ratings, pick/reject flags, and color labels across app restarts
+ * and writes `.xmp` sidecars.
  */
 class LocalCullingRepository(
     private val storageDirPath: String,
@@ -44,11 +47,26 @@ class LocalCullingRepository(
 
     override suspend fun updateRating(itemId: String, rating: Int) {
         val clamped = rating.coerceIn(0, 5)
+        mutateItemAndExportXmp(itemId) { it.copy(rating = clamped) }
+    }
+
+    override suspend fun updateFlag(itemId: String, flag: CullingFlag) {
+        mutateItemAndExportXmp(itemId) { it.copy(flag = flag) }
+    }
+
+    override suspend fun updateColorLabel(itemId: String, colorLabel: ColorLabel) {
+        mutateItemAndExportXmp(itemId) { it.copy(colorLabel = colorLabel) }
+    }
+
+    private suspend fun mutateItemAndExportXmp(
+        itemId: String,
+        transform: (TetherMediaItem) -> TetherMediaItem,
+    ) {
         var updatedTarget: TetherMediaItem? = null
         _items.update { current ->
             val next = current.map { item ->
                 if (item.id == itemId) {
-                    item.copy(rating = clamped).also { updatedTarget = it }
+                    transform(item).also { updatedTarget = it }
                 } else {
                     item
                 }
@@ -108,6 +126,8 @@ class LocalCullingRepository(
                 (exif?.iso ?: -1).toString(),
                 encodeField(exif?.focalLength ?: ""),
                 encodeField(exif?.cameraModel ?: ""),
+                item.flag.name,
+                item.colorLabel.name,
             ).joinToString("\t")
         }
         SystemFileSystem.sink(indexPath).buffered().use { sink ->
@@ -139,6 +159,12 @@ class LocalCullingRepository(
                         cameraModel = decodeField(cols[12]),
                     )
                 } else null
+                val flag = cols.getOrNull(13)?.let { rawFlag ->
+                    runCatching { CullingFlag.valueOf(rawFlag) }.getOrNull()
+                } ?: CullingFlag.UNFLAGGED
+                val colorLabel = cols.getOrNull(14)?.let { rawLabel ->
+                    runCatching { ColorLabel.valueOf(rawLabel) }.getOrNull()
+                } ?: ColorLabel.NONE
 
                 TetherMediaItem(
                     id = decodeField(cols[0]),
@@ -148,6 +174,8 @@ class LocalCullingRepository(
                     localUri = decodeField(cols[3]).ifBlank { null },
                     previewUri = decodeField(cols[4]).ifBlank { null },
                     rating = cols[5].toIntOrNull()?.coerceIn(0, 5) ?: 0,
+                    flag = flag,
+                    colorLabel = colorLabel,
                     capturedAt = decodeField(cols[6]),
                     previewAccentHex = cols[7].toLongOrNull() ?: 0xFF38BDF8,
                     exifMetadata = exif,

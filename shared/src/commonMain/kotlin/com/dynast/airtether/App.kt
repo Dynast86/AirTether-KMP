@@ -16,7 +16,8 @@ fun App(
     AirTetherTheme {
         val vm = viewModel {
             TetheringViewModel(
-                autoSimulateInitialTransfer = true,
+                autoSimulateInitialTransfer = false,
+                seedMockItems = false,
                 ingestService = AirTetherRuntime.ftpIngestService,
                 rawPreviewExtractor = AirTetherRuntime.rawPreviewExtractor,
                 photoStorage = AirTetherRuntime.photoStorage,

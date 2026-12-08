@@ -47,7 +47,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import com.dynast.airtether.ui.util.loadImageBitmapFromUri
+import com.dynast.airtether.ui.util.ImageBitmapCache
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -56,7 +56,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dynast.airtether.domain.port.LiveViewFramePacket
+import com.dynast.airtether.model.ColorLabel
+import com.dynast.airtether.model.CullingFlag
 import com.dynast.airtether.model.ExifMetadata
+import com.dynast.airtether.model.ServerStatus
 import com.dynast.airtether.model.TetherMediaItem
 import com.dynast.airtether.model.TransferStatus
 import com.dynast.airtether.ui.theme.StudioBackground
@@ -75,13 +78,18 @@ import kotlin.math.roundToInt
 @Composable
 fun MainViewerPanel(
     selectedItem: TetherMediaItem?,
+    serverStatus: ServerStatus,
     isExifOverlayVisible: Boolean,
     isLiveFollowEnabled: Boolean,
     isLiveViewActive: Boolean,
     liveViewFrame: LiveViewFramePacket?,
+    zoomToggleTrigger: Int = 0,
     onUserGesture: () -> Unit,
-    onUpdateRating: (String, Int) -> Unit,
+    onUpdateRating: (String, Int, Boolean) -> Unit,
+    onUpdateFlag: (String, CullingFlag) -> Unit,
+    onUpdateColorLabel: (String, ColorLabel) -> Unit,
     onRetryTransfer: (String) -> Unit,
+    onLoadDemoSession: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var scale by remember { mutableFloatStateOf(1f) }
@@ -91,6 +99,19 @@ fun MainViewerPanel(
     LaunchedEffect(selectedItem?.id) {
         scale = 1f
         offset = Offset.Zero
+    }
+
+    // Spacebar keyboard shortcut toggles 1:1 zoom (2.5x <-> 1.0x)
+    LaunchedEffect(zoomToggleTrigger) {
+        if (zoomToggleTrigger > 0 && selectedItem != null && !isLiveViewActive) {
+            onUserGesture()
+            if (scale > 1.05f) {
+                scale = 1f
+                offset = Offset.Zero
+            } else {
+                scale = 2.5f
+            }
+        }
     }
 
     Box(
@@ -105,7 +126,11 @@ fun MainViewerPanel(
                 modifier = Modifier.fillMaxSize()
             )
         } else if (selectedItem == null) {
-            EmptyViewerPlaceholder(modifier = Modifier.fillMaxSize())
+            EmptyViewerPlaceholder(
+                serverStatus = serverStatus,
+                onLoadDemoSession = onLoadDemoSession,
+                modifier = Modifier.fillMaxSize()
+            )
         } else {
             // Interactive Zoomable & Pannable Image Viewport
             Box(
@@ -152,7 +177,7 @@ fun MainViewerPanel(
                 )
             }
 
-            // Top Viewer Overlay Bar: Pipeline Info + Zoom Indicator + Field Culling Rating
+            // Top Viewer Overlay Bar: Pipeline Info + Zoom Indicator + Field Culling Controls
             ViewerTopHudBar(
                 item = selectedItem,
                 scale = scale,
@@ -161,7 +186,9 @@ fun MainViewerPanel(
                     scale = 1f
                     offset = Offset.Zero
                 },
-                onUpdateRating = { star -> onUpdateRating(selectedItem.id, star) },
+                onUpdateRating = { star, toggle -> onUpdateRating(selectedItem.id, star, toggle) },
+                onUpdateFlag = { flag -> onUpdateFlag(selectedItem.id, flag) },
+                onUpdateColorLabel = { label -> onUpdateColorLabel(selectedItem.id, label) },
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
@@ -193,7 +220,11 @@ private fun EmbeddedPreviewFrame(
     val accentColor = Color(item.previewAccentHex)
     val decodedBitmap by produceState<ImageBitmap?>(initialValue = null, key1 = item.displayUri) {
         val uri = item.displayUri
-        value = if (uri != null) loadImageBitmapFromUri(uri) else null
+        value = if (uri != null) {
+            ImageBitmapCache.load(uri, ImageBitmapCache.VIEWER_MAX_DIM_PX)
+        } else {
+            null
+        }
     }
 
     Box(
@@ -391,7 +422,9 @@ private fun ViewerTopHudBar(
     scale: Float,
     isLiveFollowEnabled: Boolean,
     onResetZoom: () -> Unit,
-    onUpdateRating: (Int) -> Unit,
+    onUpdateRating: (Int, Boolean) -> Unit,
+    onUpdateFlag: (CullingFlag) -> Unit,
+    onUpdateColorLabel: (ColorLabel) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -447,9 +480,9 @@ private fun ViewerTopHudBar(
             ) {
                 Text(
                     text = if (isLiveFollowEnabled) {
-                        "Double-tap for 1:1 zoom (auto-pauses Live Follow)"
+                        "Double-tap / Space for 1:1 zoom • Keys: 0-5, P, X, 6-9"
                     } else {
-                        "Live Follow Paused • Inspecting ${item.fileName}"
+                        "Live Follow Paused • ${item.fileName}"
                     },
                     fontSize = 11.sp,
                     color = StudioTextSecondary
@@ -457,33 +490,119 @@ private fun ViewerTopHudBar(
             }
         }
 
-        // Right: Quick Field Culling Star Rating Bar
+        // Right: Quick Field Culling Controls (Pick/Reject + Color Labels + 0..5 Scrollable Stars)
         Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .background(StudioSurface.copy(alpha = 0.88f))
-                .border(1.dp, StudioBorder, RoundedCornerShape(8.dp))
-                .padding(horizontal = 10.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "RATE",
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                color = StudioTextSecondary,
-                modifier = Modifier.padding(end = 4.dp)
-            )
-            for (star in 1..5) {
-                val filled = star <= item.rating
-                Text(
-                    text = if (filled) "★" else "☆",
-                    fontSize = 15.sp,
-                    color = if (filled) StudioWarning else StudioTextSecondary,
+            // Pick / Reject Flag Chips
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(StudioSurface.copy(alpha = 0.88f))
+                    .border(1.dp, StudioBorder, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                val isPicked = item.flag == CullingFlag.PICK
+                val isRejected = item.flag == CullingFlag.REJECT
+                Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
-                        .clickable { onUpdateRating(star) }
-                        .padding(horizontal = 3.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(if (isPicked) StudioSecondary.copy(alpha = 0.22f) else StudioSurfaceVariant)
+                        .border(
+                            1.dp,
+                            if (isPicked) StudioSecondary else StudioBorder,
+                            RoundedCornerShape(5.dp)
+                        )
+                        .clickable { onUpdateFlag(CullingFlag.PICK) }
+                        .padding(horizontal = 7.dp, vertical = 3.dp)
+                ) {
+                    Text(
+                        text = "✓ P",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isPicked) StudioSecondary else StudioTextSecondary
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(if (isRejected) StudioDanger.copy(alpha = 0.22f) else StudioSurfaceVariant)
+                        .border(
+                            1.dp,
+                            if (isRejected) StudioDanger else StudioBorder,
+                            RoundedCornerShape(5.dp)
+                        )
+                        .clickable { onUpdateFlag(CullingFlag.REJECT) }
+                        .padding(horizontal = 7.dp, vertical = 3.dp)
+                ) {
+                    Text(
+                        text = "✕ X",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isRejected) StudioDanger else StudioTextSecondary
+                    )
+                }
+            }
+
+            // Color Label Dots
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(StudioSurface.copy(alpha = 0.88f))
+                    .border(1.dp, StudioBorder, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                val labelChoices = listOf(
+                    ColorLabel.RED,
+                    ColorLabel.YELLOW,
+                    ColorLabel.GREEN,
+                    ColorLabel.BLUE,
+                    ColorLabel.PURPLE,
+                )
+                labelChoices.forEach { label ->
+                    val selected = item.colorLabel == label
+                    Box(
+                        modifier = Modifier
+                            .size(if (selected) 14.dp else 11.dp)
+                            .clip(CircleShape)
+                            .background(Color(label.colorHex).copy(alpha = if (selected) 1f else 0.45f))
+                            .border(
+                                width = if (selected) 2.dp else 1.dp,
+                                color = if (selected) Color.White else StudioBorder,
+                                shape = CircleShape
+                            )
+                            .clickable { onUpdateColorLabel(label) }
+                    )
+                }
+            }
+
+            // Star Rating Bar (0..5 with clear button, horizontal drag scrub, and mouse wheel scroll)
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(StudioSurface.copy(alpha = 0.88f))
+                    .border(1.dp, StudioBorder, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = "RATE",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = StudioTextSecondary,
+                )
+                StarRatingControl(
+                    rating = item.rating,
+                    onRatingChange = onUpdateRating,
+                    starFontSize = 15.sp,
+                    compact = false,
+                    showAlwaysZeroButton = true,
                 )
             }
         }
@@ -594,15 +713,23 @@ private fun ExifVerticalDivider() {
 
 @Composable
 private fun EmptyViewerPlaceholder(
+    serverStatus: ServerStatus,
+    onLoadDemoSession: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val endpointText = when (serverStatus) {
+        is ServerStatus.Running -> serverStatus.endpointLabel
+        ServerStatus.Starting -> "Starting FTP server on port 2121..."
+        ServerStatus.Stopped -> "FTP server is stopped"
+        is ServerStatus.Error -> "FTP error: ${serverStatus.message}"
+    }
     Box(
         modifier = modifier,
         contentAlignment = Alignment.Center
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Box(
                 modifier = Modifier
@@ -611,16 +738,39 @@ private fun EmptyViewerPlaceholder(
                     .background(StudioPrimary)
             )
             Text(
-                text = "Waiting for incoming camera transfer on FTP Port 2121...",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
+                text = "Ready for Camera Tethering",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
                 color = StudioTextPrimary
             )
             Text(
-                text = "Release the camera shutter or click '+ Simulate FTP Shot' in the top bar.",
+                text = endpointText,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = FontFamily.Monospace,
+                color = StudioPrimary
+            )
+            Text(
+                text = "Connect your camera via FTP (Port 2121), USB-C PTP, or Wi-Fi PTP.",
                 fontSize = 12.sp,
                 color = StudioTextSecondary
             )
+            Box(
+                modifier = Modifier
+                    .padding(top = 6.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(StudioSurfaceVariant)
+                    .border(1.dp, StudioBorder, RoundedCornerShape(8.dp))
+                    .clickable(onClick = onLoadDemoSession)
+                    .padding(horizontal = 14.dp, vertical = 7.dp)
+            ) {
+                Text(
+                    text = "Load Demo Sample Set",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = StudioTextSecondary
+                )
+            }
         }
     }
 }

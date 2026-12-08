@@ -1,5 +1,7 @@
 package com.dynast.airtether.viewmodel
 
+import com.dynast.airtether.model.ColorLabel
+import com.dynast.airtether.model.CullingFlag
 import com.dynast.airtether.model.ServerStatus
 import com.dynast.airtether.model.TransferStatus
 import kotlinx.coroutines.CoroutineScope
@@ -9,6 +11,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class TetheringViewModelTest {
@@ -16,6 +19,7 @@ class TetheringViewModelTest {
     private fun createTestViewModel(): TetheringViewModel {
         return TetheringViewModel(
             autoSimulateInitialTransfer = false,
+            seedMockItems = true,
             coroutineScope = CoroutineScope(Dispatchers.Unconfined)
         )
     }
@@ -133,6 +137,7 @@ class TetheringViewModelTest {
         }
         val viewModel = TetheringViewModel(
             autoSimulateInitialTransfer = false,
+            seedMockItems = true,
             coroutineScope = CoroutineScope(Dispatchers.Unconfined),
             photoStorage = fakeStorage,
         )
@@ -143,6 +148,7 @@ class TetheringViewModelTest {
         assertEquals("Wedding_Outdoor_02", recordedSessionName)
 
         viewModel.onIntent(TetheringIntent.SetRatingFilter(4))
+        assertTrue(viewModel.uiState.value.visibleItems.isNotEmpty())
         assertTrue(viewModel.uiState.value.visibleItems.all { it.rating >= 4 })
 
         viewModel.onIntent(TetheringIntent.SetRatingFilter(0))
@@ -186,6 +192,69 @@ class TetheringViewModelTest {
 
         viewModel.onIntent(TetheringIntent.TogglePtpSession)
         assertFalse(viewModel.uiState.value.isPtpConnected)
+    }
+
+    @Test
+    fun defaultProductionViewModelStartsEmptyUntilDemoLoaded() {
+        val productionVm = TetheringViewModel(
+            coroutineScope = CoroutineScope(Dispatchers.Unconfined)
+        )
+        assertTrue(productionVm.uiState.value.items.isEmpty())
+        assertNull(productionVm.uiState.value.selectedItem)
+        assertFalse(productionVm.uiState.value.hasMockItems)
+
+        productionVm.onIntent(TetheringIntent.LoadDemoSession)
+        assertTrue(productionVm.uiState.value.items.isNotEmpty())
+        assertTrue(productionVm.uiState.value.hasMockItems)
+        assertNotNull(productionVm.uiState.value.selectedItem)
+    }
+
+    @Test
+    fun explicitZeroRatingClearsAndScrollScrubDoesNotToggleOff() {
+        val viewModel = createTestViewModel()
+        val targetId = viewModel.uiState.value.items.first().id
+
+        // Non-toggling scroll/scrub update sets 3 and keeps 3 on duplicate events
+        viewModel.onIntent(TetheringIntent.UpdateRating(targetId, 3, toggleIfSame = false))
+        assertEquals(3, viewModel.uiState.value.items.first { it.id == targetId }.rating)
+        viewModel.onIntent(TetheringIntent.UpdateRating(targetId, 3, toggleIfSame = false))
+        assertEquals(3, viewModel.uiState.value.items.first { it.id == targetId }.rating)
+
+        // Explicit 0 removes the rating
+        viewModel.onIntent(TetheringIntent.UpdateRating(targetId, 0, toggleIfSame = false))
+        assertEquals(0, viewModel.uiState.value.items.first { it.id == targetId }.rating)
+    }
+
+    @Test
+    fun flagColorLabelAndKeyboardStepNavigationWork() {
+        val viewModel = createTestViewModel()
+        val items = viewModel.uiState.value.items
+        val firstId = items[0].id
+        val secondId = items[1].id
+
+        // Flag Pick / Reject / Unflagged + Flag Filter
+        viewModel.onIntent(TetheringIntent.UpdateFlag(firstId, CullingFlag.PICK))
+        assertEquals(CullingFlag.PICK, viewModel.uiState.value.items.first { it.id == firstId }.flag)
+
+        viewModel.onIntent(TetheringIntent.SetFlagFilter(CullingFlag.PICK))
+        assertTrue(viewModel.uiState.value.visibleItems.all { it.flag == CullingFlag.PICK })
+
+        // Tapping same filter clears it
+        viewModel.onIntent(TetheringIntent.SetFlagFilter(CullingFlag.PICK))
+        assertNull(viewModel.uiState.value.flagFilter)
+
+        // Color label set and toggle off
+        viewModel.onIntent(TetheringIntent.UpdateColorLabel(firstId, ColorLabel.RED))
+        assertEquals(ColorLabel.RED, viewModel.uiState.value.items.first { it.id == firstId }.colorLabel)
+        viewModel.onIntent(TetheringIntent.UpdateColorLabel(firstId, ColorLabel.RED))
+        assertEquals(ColorLabel.NONE, viewModel.uiState.value.items.first { it.id == firstId }.colorLabel)
+
+        // Step navigation
+        viewModel.onIntent(TetheringIntent.SelectItem(firstId, isUserGesture = true))
+        viewModel.onIntent(TetheringIntent.SelectNextItem)
+        assertEquals(secondId, viewModel.uiState.value.selectedItemId)
+        viewModel.onIntent(TetheringIntent.SelectPreviousItem)
+        assertEquals(firstId, viewModel.uiState.value.selectedItemId)
     }
 }
 
