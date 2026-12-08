@@ -35,7 +35,11 @@ dependencies {
 
 android {
     namespace = "com.dynast.airtether.director"
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
+    compileSdk {
+        version = release(libs.versions.android.compileSdk.get().toInt()) {
+            minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+        }
+    }
 
     defaultConfig {
         applicationId = "com.dynast.airtether.director"
