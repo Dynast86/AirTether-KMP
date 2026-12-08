@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontFamily
@@ -52,35 +53,19 @@ fun StarRatingControl(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val semantic = AirTetherThemeTokens.semanticColors
-    val latestRating by rememberUpdatedState(rating.coerceIn(0, 5))
-    val latestOnRatingChange by rememberUpdatedState(onRatingChange)
+    val latestRatingState = rememberUpdatedState(rating.coerceIn(0, 5))
+    val latestOnRatingChangeState = rememberUpdatedState(onRatingChange)
     var starsRowWidthPx by remember { mutableIntStateOf(0) }
     val resolvedUnfilledColor = unfilledColor ?: colorScheme.onSurfaceVariant.copy(alpha = if (compact) 0.6f else 0.78f)
+    val latestRating = latestRatingState.value
 
     Row(
         modifier = modifier
             .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        if (event.type == PointerEventType.Scroll) {
-                            val scrollDelta = event.changes.firstOrNull()?.scrollDelta ?: continue
-                            val primaryDelta = if (abs(scrollDelta.y) >= abs(scrollDelta.x)) {
-                                -scrollDelta.y
-                            } else {
-                                scrollDelta.x
-                            }
-                            if (primaryDelta != 0f) {
-                                val step = if (primaryDelta > 0f) 1 else -1
-                                val next = (latestRating + step).coerceIn(0, 5)
-                                if (next != latestRating) {
-                                    latestOnRatingChange(next, false)
-                                }
-                                event.changes.forEach { it.consume() }
-                            }
-                        }
-                    }
-                }
+                detectStarScrollGestures(
+                    currentRating = { latestRatingState.value },
+                    onRatingStep = { next -> latestOnRatingChangeState.value(next, false) },
+                )
             },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 4.dp)
@@ -99,7 +84,7 @@ fun StarRatingControl(
                         color = if (hasRating) semantic.danger.copy(alpha = 0.45f) else colorScheme.outlineVariant,
                         shape = CircleShape
                     )
-                    .clickable { latestOnRatingChange(0, false) }
+                    .clickable { latestOnRatingChangeState.value(0, false) }
                     .padding(horizontal = if (compact) 5.dp else 6.dp, vertical = if (compact) 1.dp else 2.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -118,19 +103,11 @@ fun StarRatingControl(
             modifier = Modifier
                 .onSizeChanged { starsRowWidthPx = it.width }
                 .pointerInput(Unit) {
-                    detectHorizontalDragGestures { change, _ ->
-                        change.consume()
-                        val width = starsRowWidthPx
-                        if (width <= 0) return@detectHorizontalDragGestures
-                        val x = change.position.x
-                        val nextRating = when {
-                            x <= width * 0.05f -> 0
-                            else -> ceil((x / width.toFloat()) * 5f).toInt().coerceIn(1, 5)
-                        }
-                        if (nextRating != latestRating) {
-                            latestOnRatingChange(nextRating, false)
-                        }
-                    }
+                    detectStarScrubGestures(
+                        widthPx = { starsRowWidthPx },
+                        currentRating = { latestRatingState.value },
+                        onRatingScrub = { next -> latestOnRatingChangeState.value(next, false) },
+                    )
                 },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 3.dp)
@@ -143,10 +120,58 @@ fun StarRatingControl(
                     color = if (filled) semantic.warning else resolvedUnfilledColor,
                     modifier = Modifier
                         .clip(CircleShape)
-                        .clickable { latestOnRatingChange(star, true) }
+                        .clickable { latestOnRatingChangeState.value(star, true) }
                         .padding(horizontal = if (compact) 2.dp else 3.dp)
                 )
             }
+        }
+    }
+}
+
+private suspend fun PointerInputScope.detectStarScrollGestures(
+    currentRating: () -> Int,
+    onRatingStep: (Int) -> Unit,
+) {
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent()
+            if (event.type == PointerEventType.Scroll) {
+                val scrollDelta = event.changes.firstOrNull()?.scrollDelta ?: continue
+                val primaryDelta = if (abs(scrollDelta.y) >= abs(scrollDelta.x)) {
+                    -scrollDelta.y
+                } else {
+                    scrollDelta.x
+                }
+                if (primaryDelta != 0f) {
+                    val step = if (primaryDelta > 0f) 1 else -1
+                    val current = currentRating()
+                    val next = (current + step).coerceIn(0, 5)
+                    if (next != current) {
+                        onRatingStep(next)
+                    }
+                    event.changes.forEach { it.consume() }
+                }
+            }
+        }
+    }
+}
+
+private suspend fun PointerInputScope.detectStarScrubGestures(
+    widthPx: () -> Int,
+    currentRating: () -> Int,
+    onRatingScrub: (Int) -> Unit,
+) {
+    detectHorizontalDragGestures { change, _ ->
+        change.consume()
+        val width = widthPx()
+        if (width <= 0) return@detectHorizontalDragGestures
+        val x = change.position.x
+        val nextRating = when {
+            x <= width * 0.05f -> 0
+            else -> ceil((x / width.toFloat()) * 5f).toInt().coerceIn(1, 5)
+        }
+        if (nextRating != currentRating()) {
+            onRatingScrub(nextRating)
         }
     }
 }
