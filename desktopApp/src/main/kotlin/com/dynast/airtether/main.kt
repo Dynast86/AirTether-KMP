@@ -5,13 +5,19 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 
-fun main() = application {
-    val windowState = rememberWindowState(width = 1280.dp, height = 820.dp)
-    Window(
-        onCloseRequest = ::exitApplication,
-        state = windowState,
-        title = "AirTether-KMP",
-    ) {
-        App()
+fun main() {
+    // Compose Multiplatform 1.13.0: smoother window resizing on macOS (Metal) & Windows (DirectX)
+    System.setProperty("skiko.rendering.macos.metalSynchronousLiveResize", "true")
+    System.setProperty("skiko.rendering.windows.direct3DSynchronousLiveResize", "true")
+
+    application {
+        val windowState = rememberWindowState(width = 1280.dp, height = 820.dp)
+        Window(
+            onCloseRequest = ::exitApplication,
+            state = windowState,
+            title = "AirTether-KMP",
+        ) {
+            App()
+        }
     }
 }
