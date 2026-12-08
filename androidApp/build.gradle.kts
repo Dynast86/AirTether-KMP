@@ -25,6 +25,7 @@ kotlin {
 dependencies {
     implementation(projects.shared)
 
+    implementation(libs.koin.android)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.compose.foundation)

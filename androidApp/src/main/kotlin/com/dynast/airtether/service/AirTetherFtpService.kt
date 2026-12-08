@@ -13,27 +13,35 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.dynast.airtether.MainActivity
+import com.dynast.airtether.di.initAirTetherKoin
 import com.dynast.airtether.domain.port.AndroidStorageContextHolder
-import com.dynast.airtether.ingest.AirTetherRuntime
+import com.dynast.airtether.ingest.FtpIngestService
 import com.dynast.airtether.ui.util.resolveLocalIpAddress
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import org.koin.android.ext.koin.androidContext
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 
-class AirTetherFtpService : Service() {
+class AirTetherFtpService : Service(), KoinComponent {
 
+    private val ftpIngestService: FtpIngestService by inject()
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         AndroidStorageContextHolder.appContext = applicationContext
+        initAirTetherKoin {
+            androidContext(applicationContext)
+        }
 
         if (intent?.action == ACTION_STOP) {
             serviceScope.launch {
-                AirTetherRuntime.ftpIngestService.stopFtpServer()
+                ftpIngestService.stopFtpServer()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
             }
@@ -54,7 +62,7 @@ class AirTetherFtpService : Service() {
         }
 
         serviceScope.launch {
-            AirTetherRuntime.ftpIngestService.startFtpServer(port)
+            ftpIngestService.startFtpServer(port)
         }
 
         return START_STICKY
