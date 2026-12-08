@@ -14,16 +14,16 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.dynast.airtether.core.googledrive.auth.AndroidGoogleOAuthBridge
-import com.dynast.airtether.core.googledrive.config.AndroidGoogleOAuthContext
-import com.dynast.airtether.domain.port.AndroidStorageContextHolder
-import com.dynast.airtether.ingest.AirTetherRuntime
-import com.dynast.airtether.ingest.AndroidFtpServiceBridge
-import com.dynast.airtether.service.AirTetherFtpService
+import com.dynast.airtether.di.initAirTetherKoin
+import com.dynast.airtether.ingest.PtpConnectionController
 import com.dynast.airtether.usb.AndroidUsbPtpMonitor
 import kotlinx.coroutines.launch
+import org.koin.android.ext.android.inject
+import org.koin.android.ext.koin.androidContext
 
 class MainActivity : ComponentActivity() {
 
+    private val ptpConnectionController: PtpConnectionController by inject()
     private var usbPtpMonitor: AndroidUsbPtpMonitor? = null
 
     private val notificationPermissionLauncher =
@@ -33,25 +33,16 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
-        val appCtx = applicationContext
-        AndroidStorageContextHolder.appContext = appCtx
-        AndroidGoogleOAuthContext.appContext = appCtx
-        AndroidGoogleOAuthContext.configuredClientId =
-            getString(R.string.google_oauth_android_client_id).trim()
+        initAirTetherKoin {
+            androidContext(applicationContext)
+        }
         AndroidGoogleOAuthBridge.handleRedirectIntent(intent)
 
-        AndroidFtpServiceBridge.onStartService = { port ->
-            AirTetherFtpService.start(appCtx, port)
-        }
-        AndroidFtpServiceBridge.onStopService = {
-            AirTetherFtpService.stop(appCtx)
-        }
-
         usbPtpMonitor = AndroidUsbPtpMonitor(
-            context = appCtx,
+            context = applicationContext,
             onUsbTransportReady = { usbTransport, _ ->
                 lifecycleScope.launch {
-                    AirTetherRuntime.attachUsbPtpTransport(
+                    ptpConnectionController.attachUsbPtpTransport(
                         transport = usbTransport,
                         autoStartLiveView = false,
                     )
@@ -59,7 +50,7 @@ class MainActivity : ComponentActivity() {
             },
             onUsbDeviceDetached = {
                 lifecycleScope.launch {
-                    AirTetherRuntime.detachUsbPtpTransport()
+                    ptpConnectionController.detachUsbPtpTransport()
                 }
             },
         ).also { it.startMonitoring() }
@@ -67,16 +58,14 @@ class MainActivity : ComponentActivity() {
         requestNotificationPermissionIfNeeded()
 
         setContent {
-            App(
-                onOpenVirtualCamera = {
-                    startActivity(
-                        Intent(
-                            this@MainActivity,
-                            com.dynast.airtether.camera.VirtualCameraActivity::class.java,
-                        )
-                    )
-                }
-            )
+            App {
+                startActivity(
+                    Intent(
+                        this@MainActivity,
+                        com.dynast.airtether.camera.VirtualCameraActivity::class.java,
+                    ),
+                )
+            }
         }
     }
 
@@ -108,5 +97,5 @@ class MainActivity : ComponentActivity() {
 @Preview
 @Composable
 fun AppAndroidPreview() {
-    App()
+    AirTetherPreviewContent()
 }
