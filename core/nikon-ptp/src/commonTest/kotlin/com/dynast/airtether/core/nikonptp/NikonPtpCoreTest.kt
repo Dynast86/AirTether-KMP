@@ -121,7 +121,8 @@ class NikonPtpCoreTest {
         assertEquals(NikonAfStatus.SEARCHING, searchingFrame.header.afStatus)
 
         repeat(8) {
-            sessionManager.fetchSingleLiveViewFrame().getOrThrow()
+            val frame = sessionManager.fetchSingleLiveViewFrame().getOrThrow()
+            assertTrue(frame.jpegBytes.isNotEmpty())
         }
         val lockedFrame = sessionManager.fetchSingleLiveViewFrame().getOrThrow()
         assertEquals(NikonAfStatus.MATCHED_GREEN, lockedFrame.header.afStatus)
@@ -217,7 +218,8 @@ class NikonPtpCoreTest {
 
         // Change camera recording frame rate at runtime to 29.97fps and fetch a frame
         mockTransport.configuredFrameRate = TargetFrameRate.FPS_29_97
-        sessionManager.fetchSingleLiveViewFrame().getOrThrow()
+        val frameAfterSwitch = sessionManager.fetchSingleLiveViewFrame().getOrThrow()
+        assertTrue(frameAfterSwitch.jpegBytes.isNotEmpty())
         assertEquals(TargetFrameRate.FPS_29_97, sessionManager.pacingState.value.cameraConfiguredRate)
         assertEquals(TargetFrameRate.FPS_29_97, sessionManager.pacingState.value.effectiveTargetRate)
         assertEquals("29.97 FPS (Sync)", sessionManager.pacingState.value.formattedHudBadge)

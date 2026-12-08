@@ -7,9 +7,12 @@ plugins {
 }
 
 dependencies {
-    implementation(project(":shared"))
+    implementation(projects.shared)
 
-    implementation(compose.desktop.currentOs)
+    implementation(libs.compose.runtime)
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.ui)
     implementation(libs.kotlinx.coroutinesSwing)
     runtimeOnly(libs.slf4j.simple)
 

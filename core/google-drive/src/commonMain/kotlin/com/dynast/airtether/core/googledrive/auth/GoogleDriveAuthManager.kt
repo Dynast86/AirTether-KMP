@@ -2,6 +2,7 @@ package com.dynast.airtether.core.googledrive.auth
 
 import com.dynast.airtether.core.googledrive.config.GoogleOAuthConfig
 import com.dynast.airtether.core.googledrive.config.loadDefaultGoogleOAuthConfig
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -133,7 +134,7 @@ class GoogleDriveAuthManager(
         return refreshed.fold(
             onSuccess = { newTokens ->
                 cachedTokens = newTokens
-                runCatching { tokenStore.save(newTokens) }
+                runBestEffort { tokenStore.save(newTokens) }
                 _authState.value = newTokens.toSignedInState()
                 Result.success(newTokens.accessToken)
             },
@@ -147,11 +148,23 @@ class GoogleDriveAuthManager(
     suspend fun signOut() {
         tokenMutex.withLock {
             val existing = cachedTokens ?: runCatching { tokenStore.load() }.getOrNull()
-            existing?.refreshToken?.let { runCatching { oauthClient.revokeToken(it) } }
-                ?: existing?.accessToken?.let { runCatching { oauthClient.revokeToken(it) } }
+            val tokenToRevoke = existing?.refreshToken ?: existing?.accessToken
+            if (tokenToRevoke != null) {
+                runBestEffort { oauthClient.revokeToken(tokenToRevoke) }
+            }
             cachedTokens = null
-            runCatching { tokenStore.clear() }
+            runBestEffort { tokenStore.clear() }
             _authState.value = GoogleAuthState.SignedOut
+        }
+    }
+
+    private inline fun runBestEffort(block: () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // 토큰 저장소 또는 취소 호출 실패는 인증 흐름을 중단하지 않음
         }
     }
 

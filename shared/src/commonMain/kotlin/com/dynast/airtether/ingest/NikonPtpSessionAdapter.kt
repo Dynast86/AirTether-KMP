@@ -10,6 +10,7 @@ import com.dynast.airtether.domain.port.PtpSessionManager
 import com.dynast.airtether.model.TetherMediaItem
 import com.dynast.airtether.model.TransferStatus
 import com.dynast.airtether.viewmodel.IngestionEvent
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -83,7 +84,13 @@ class NikonPtpSessionAdapter(
         if (eventPollingJob?.isActive == true) return
         eventPollingJob = scope.launch {
             while (isActive && _isConnected.value) {
-                runCatching { sessionManager.pollNikonEvents() }
+                try {
+                    sessionManager.pollNikonEvents()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // 일시적 이벤트 폴링 오류 무시 후 다음 주기 재시도
+                }
                 delay(eventPollingIntervalMs.milliseconds)
             }
         }
@@ -128,7 +135,13 @@ class NikonPtpSessionAdapter(
         if (!result.isSuccess) {
             error("Shutter trigger failed: 0x${result.response.responseCode.toString(16)}")
         }
-        runCatching { sessionManager.pollNikonEvents() }
+        try {
+            sessionManager.pollNikonEvents()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // 이벤트 폴링 실패가 셔터 트리거 성공 결과를 덮어쓰지 않도록 무시
+        }
     }
 
     suspend fun ingestObjectHandle(objectHandle: UInt) {
@@ -177,7 +190,16 @@ class NikonPtpSessionAdapter(
                 )
             )
         } catch (t: Throwable) {
-            pendingHandle?.let { runCatching { photoStorage.abortPendingFile(it) } }
+            if (t is CancellationException) throw t
+            pendingHandle?.let { handle ->
+                try {
+                    photoStorage.abortPendingFile(handle)
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Exception) {
+                    // 중단된 임시 파일 정리 실패 무시
+                }
+            }
             _ingestionEvents.emit(
                 IngestionEvent.TransferFailed(
                     itemId = itemId,

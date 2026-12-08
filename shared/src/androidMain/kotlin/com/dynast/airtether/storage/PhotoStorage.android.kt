@@ -65,7 +65,7 @@ class AndroidPhotoStorage(
                 handle
             } else {
                 val baseDir = File(
-                    ctx?.getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: File(System.getProperty("java.io.tmpdir")),
+                    ctx?.getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: fallbackTempDir(),
                     "AirTether/$sessionName",
                 ).apply { mkdirs() }
                 val temp = File(baseDir, ".$sanitized.${System.nanoTime()}.part")
@@ -128,12 +128,14 @@ class AndroidPhotoStorage(
 
     override suspend fun savePreviewJpeg(photoId: String, jpegBytes: ByteArray): String =
         withContext(Dispatchers.IO) {
-            val cacheRoot = context?.cacheDir ?: File(System.getProperty("java.io.tmpdir"))
+            val cacheRoot = context?.cacheDir ?: fallbackTempDir()
             val previewDir = File(cacheRoot, "airtether_previews").apply { mkdirs() }
             val previewFile = File(previewDir, "$photoId.jpg")
             previewFile.writeBytes(jpegBytes)
             previewFile.absolutePath
         }
+
+    private fun fallbackTempDir(): File = File(System.getProperty("java.io.tmpdir") ?: "/tmp")
 }
 
 actual fun createPlatformPhotoStorage(sessionName: String): PhotoStorage =

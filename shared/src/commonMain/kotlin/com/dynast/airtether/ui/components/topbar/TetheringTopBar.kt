@@ -29,14 +29,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -47,6 +47,8 @@ import com.dynast.airtether.ui.theme.AirTetherDimens
 import com.dynast.airtether.ui.theme.AirTetherTextSize
 import com.dynast.airtether.ui.theme.AirTetherThemeTokens
 import com.dynast.airtether.ui.theme.AirTetherViewerDefaults
+import com.dynast.airtether.ui.util.createPlainTextClipEntry
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -59,7 +61,6 @@ import org.jetbrains.compose.resources.stringResource
  * @param actions 상단 바 사용자 인터랙션 콜백 묶음
  * @param modifier 외부 레이아웃 수정자
  */
-@Suppress("DEPRECATION")
 @Composable
 fun TetheringTopBar(
     state: TopBarUiState,
@@ -69,7 +70,8 @@ fun TetheringTopBar(
     val colorScheme = MaterialTheme.colorScheme
     val semantic = AirTetherThemeTokens.semanticColors
     val spacing = LocalExpressiveSpacing.current
-    val clipboardManager = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
+    val clipboardScope = rememberCoroutineScope()
 
     var isEditingSessionName by remember { mutableStateOf(false) }
     var draftSessionName by remember(state.sessionName) { mutableStateOf(state.sessionName) }
@@ -84,8 +86,10 @@ fun TetheringTopBar(
             serverStatus = state.serverStatus,
             copiedLabel = copiedLabel,
             onCopy = { label, value ->
-                clipboardManager.setText(AnnotatedString(value))
-                copiedLabel = label
+                clipboardScope.launch {
+                    clipboard.setClipEntry(createPlainTextClipEntry(value))
+                    copiedLabel = label
+                }
             },
             onToggleServerStatus = actions.onToggleServerStatus,
             onDismiss = {

@@ -74,14 +74,14 @@ private class DesktopLoopbackBrowserLauncher(
             openSystemBrowser(authUrl)
             awaitCallbackResult(server)
         } catch (_: SocketTimeoutException) {
-            runCatching { server.close() }
+            try { server.close() } catch (_: Exception) {}
             OAuthCallbackResult.Error(
                 error = "timeout",
                 description = "브라우저에서 Google 로그인 콜백을 받지 못했습니다 (시간 초과). 브라우저에서 권한 허용까지 완료했는지 확인 후 다시 시도해 주세요.",
             )
         } catch (t: Throwable) {
             if (t is CancellationException) throw t
-            runCatching { server.close() }
+            try { server.close() } catch (_: Exception) {}
             OAuthCallbackResult.Error("loopback_failed", t.message)
         }
     }
@@ -229,16 +229,17 @@ private class DesktopFileTokenStore(
         }.getOrNull()
     }
 
-    override suspend fun save(tokens: GoogleOAuthTokens) = withContext(ioDispatcher) {
+    override suspend fun save(tokens: GoogleOAuthTokens): Unit = withContext(ioDispatcher) {
         val file = tokenFile()
         file.writeText(json.encodeToString(tokens), Charsets.UTF_8)
-        runCatching {
+        try {
             Files.setPosixFilePermissions(
                 file.toPath(),
                 PosixFilePermissions.fromString("rw-------"),
             )
+        } catch (_: Exception) {
+            // Windows 등 POSIX 권한 미지원 파일시스템에서는 무시
         }
-        Unit
     }
 
     override suspend fun clear() = withContext(ioDispatcher) {

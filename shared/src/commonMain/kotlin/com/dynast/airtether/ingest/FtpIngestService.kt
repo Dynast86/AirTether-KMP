@@ -18,6 +18,7 @@ import io.ktor.utils.io.ByteWriteChannel
 import io.ktor.utils.io.readAvailable
 import io.ktor.utils.io.readLineStrict
 import io.ktor.utils.io.writeStringUtf8
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -115,9 +116,9 @@ class FtpIngestService(
     }
 
     private fun cleanupSockets() {
-        runCatching { serverSocket?.close() }
+        try { serverSocket?.close() } catch (_: Exception) {}
         serverSocket = null
-        runCatching { selectorManager?.close() }
+        try { selectorManager?.close() } catch (_: Exception) {}
         selectorManager = null
     }
 
@@ -160,9 +161,9 @@ class FtpIngestService(
         }
 
         fun close() {
-            runCatching { passiveServer?.close() }
+            try { passiveServer?.close() } catch (_: Exception) {}
             passiveServer = null
-            runCatching { controlSocket.close() }
+            try { controlSocket.close() } catch (_: Exception) {}
         }
 
         private suspend fun sendRaw(text: String) {
@@ -200,7 +201,7 @@ class FtpIngestService(
         }
 
         private suspend fun openPassiveDataPort(): Int {
-            runCatching { passiveServer?.close() }
+            try { passiveServer?.close() } catch (_: Exception) {}
             val dataServer = bindPassiveServer(selector)
             passiveServer = dataServer
             return (dataServer.localAddress as? InetSocketAddress)?.port ?: 0
@@ -237,7 +238,7 @@ class FtpIngestService(
             }
 
             val ok = receiveFile(fileName, dataSocket)
-            runCatching { dataSocket.close() }
+            try { dataSocket.close() } catch (_: Exception) {}
             sendReply(
                 if (ok) "226 Transfer complete" else "451 Requested action aborted: local error in processing"
             )
@@ -245,7 +246,7 @@ class FtpIngestService(
 
         private suspend fun acceptAndClosePassiveServer(dataServer: ServerSocket): Socket? {
             val dataSocket = runCatching { dataServer.accept() }.getOrNull()
-            runCatching { dataServer.close() }
+            try { dataServer.close() } catch (_: Exception) {}
             passiveServer = null
             return dataSocket
         }
@@ -306,7 +307,16 @@ class FtpIngestService(
             )
             true
         } catch (t: Throwable) {
-            pendingHandle?.let { runCatching { photoStorage.abortPendingFile(it) } }
+            if (t is CancellationException) throw t
+            pendingHandle?.let { handle ->
+                try {
+                    photoStorage.abortPendingFile(handle)
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Exception) {
+                    // 중단된 임시 파일 정리 실패 무시
+                }
+            }
             _events.emit(IngestionEvent.TransferFailed(itemId, t.message ?: "FTP transfer failed"))
             false
         }
@@ -314,8 +324,12 @@ class FtpIngestService(
 
     private suspend fun bindPassiveServer(selector: SelectorManager): ServerSocket {
         if (passivePort > 0) {
-            runCatching {
+            try {
                 return aSocket(selector).tcp().bind(InetSocketAddress(bindHost, passivePort))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // 지정된 패시브 포트 바인딩 실패 시 임의 포트로 폴백
             }
         }
         return aSocket(selector).tcp().bind(InetSocketAddress(bindHost, 0))

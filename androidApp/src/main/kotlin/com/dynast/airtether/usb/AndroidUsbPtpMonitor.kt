@@ -77,7 +77,11 @@ class AndroidUsbPtpMonitor(
 
     fun stopMonitoring() {
         if (isReceiverRegistered) {
-            runCatching { context.unregisterReceiver(usbReceiver) }
+            try {
+                context.unregisterReceiver(usbReceiver)
+            } catch (_: IllegalArgumentException) {
+                // 이미 해제된 리시버 무시
+            }
             isReceiverRegistered = false
         }
     }

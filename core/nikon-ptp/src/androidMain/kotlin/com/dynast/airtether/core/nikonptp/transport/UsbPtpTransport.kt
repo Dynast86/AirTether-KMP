@@ -113,9 +113,9 @@ class UsbPtpTransport(
         interruptPollingJob = null
 
         claimedInterface?.let { iface ->
-            runCatching { connection?.releaseInterface(iface) }
+            try { connection?.releaseInterface(iface) } catch (_: Exception) {}
         }
-        runCatching { connection?.close() }
+        try { connection?.close() } catch (_: Exception) {}
 
         claimedInterface = null
         connection = null

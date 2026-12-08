@@ -96,7 +96,11 @@ fun TetheringScreenContent(
     var isSettingsOpen by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        runCatching { focusRequester.requestFocus() }
+        try {
+            focusRequester.requestFocus()
+        } catch (_: IllegalStateException) {
+            // 포커스 노드가 아직 연결되지 않은 경우 무시
+        }
     }
 
     val topBarActions = rememberTopBarActions(

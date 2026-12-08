@@ -327,18 +327,21 @@ class VirtualCameraActivity : ComponentActivity() {
         val previewSurface = Surface(surfaceTexture)
         val targets = listOf(previewSurface, reader.surface)
 
-        runCatching {
+        try {
             val requestBuilder = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
                 addTarget(previewSurface)
                 addTarget(reader.surface)
             }
+            @Suppress("DEPRECATION")
             camera.createCaptureSession(
                 targets,
                 object : CameraCaptureSession.StateCallback() {
                     override fun onConfigured(session: CameraCaptureSession) {
                         captureSession = session
-                        runCatching {
+                        try {
                             session.setRepeatingRequest(requestBuilder.build(), null, handler)
+                        } catch (_: Exception) {
+                            // 카메라 세션 종료 중 발생하는 요청 실패 무시
                         }
                     }
 
@@ -348,15 +351,17 @@ class VirtualCameraActivity : ComponentActivity() {
                 },
                 handler,
             )
+        } catch (_: Exception) {
+            statusMessage = "Failed to configure camera preview."
         }
     }
 
     private fun stopCamera() {
-        runCatching { captureSession?.close() }
+        try { captureSession?.close() } catch (_: Exception) {}
         captureSession = null
-        runCatching { cameraDevice?.close() }
+        try { cameraDevice?.close() } catch (_: Exception) {}
         cameraDevice = null
-        runCatching { imageReader?.close() }
+        try { imageReader?.close() } catch (_: Exception) {}
         imageReader = null
         cameraThread?.quitSafely()
         cameraThread = null

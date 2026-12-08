@@ -107,8 +107,8 @@ class VirtualNikonPtpServer(
     suspend fun stop() {
         withContext(ioDispatcher) {
             _isRunning.value = false
-            runCatching { serverSocket?.close() }
-            runCatching { selectorManager?.close() }
+            try { serverSocket?.close() } catch (_: Exception) {}
+            try { selectorManager?.close() } catch (_: Exception) {}
             acceptJob?.cancelAndJoin()
             acceptJob = null
             serverSocket = null
@@ -189,7 +189,7 @@ class VirtualNikonPtpServer(
         } catch (_: Throwable) {
             // Client disconnected
         } finally {
-            runCatching { socket.close() }
+            try { socket.close() } catch (_: Exception) {}
             _connectedClients.update { (it - 1).coerceAtLeast(0) }
         }
     }

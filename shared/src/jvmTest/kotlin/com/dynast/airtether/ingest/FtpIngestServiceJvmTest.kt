@@ -10,7 +10,7 @@ import io.ktor.network.sockets.InetSocketAddress
 import io.ktor.network.sockets.aSocket
 import io.ktor.network.sockets.openReadChannel
 import io.ktor.network.sockets.openWriteChannel
-import io.ktor.utils.io.readUTF8Line
+import io.ktor.utils.io.readLine
 import io.ktor.utils.io.writeFully
 import io.ktor.utils.io.writeStringUtf8
 import kotlinx.coroutines.CoroutineScope
@@ -64,15 +64,15 @@ class FtpIngestServiceJvmTest {
                 val reader = control.openReadChannel()
                 val writer = control.openWriteChannel(autoFlush = true)
 
-                assertTrue(reader.readUTF8Line()!!.startsWith("220"))
+                assertTrue(reader.readLine()!!.startsWith("220"))
                 writer.writeStringUtf8("USER camera\r\n")
-                assertTrue(reader.readUTF8Line()!!.startsWith("331"))
+                assertTrue(reader.readLine()!!.startsWith("331"))
                 writer.writeStringUtf8("PASS \r\n")
-                assertTrue(reader.readUTF8Line()!!.startsWith("230"))
+                assertTrue(reader.readLine()!!.startsWith("230"))
                 writer.writeStringUtf8("TYPE I\r\n")
-                assertTrue(reader.readUTF8Line()!!.startsWith("200"))
+                assertTrue(reader.readLine()!!.startsWith("200"))
                 writer.writeStringUtf8("PASV\r\n")
-                val pasvLine = reader.readUTF8Line()!!
+                val pasvLine = reader.readLine()!!
                 assertTrue(pasvLine.startsWith("227"))
 
                 val tuple = pasvLine.substringAfter('(').substringBefore(')').split(',').map { it.toInt() }
@@ -80,16 +80,16 @@ class FtpIngestServiceJvmTest {
                 val dataSocket = aSocket(selector).tcp().connect(InetSocketAddress("127.0.0.1", dataPort))
 
                 writer.writeStringUtf8("STOR DSC_0001.NEF\r\n")
-                assertTrue(reader.readUTF8Line()!!.startsWith("150"))
+                assertTrue(reader.readLine()!!.startsWith("150"))
 
                 val dataWriter = dataSocket.openWriteChannel(autoFlush = true)
                 dataWriter.writeFully(payload)
                 dataWriter.flushAndClose()
                 dataSocket.close()
 
-                assertTrue(reader.readUTF8Line()!!.startsWith("226"))
+                assertTrue(reader.readLine()!!.startsWith("226"))
                 writer.writeStringUtf8("QUIT\r\n")
-                assertTrue(reader.readUTF8Line()!!.startsWith("221"))
+                assertTrue(reader.readLine()!!.startsWith("221"))
 
                 control.close()
                 selector.close()
