@@ -12,7 +12,6 @@ import airtether_kmp.shared.generated.resources.filmstrip_ready_count
 import airtether_kmp.shared.generated.resources.filter_all
 import airtether_kmp.shared.generated.resources.status_ready
 import airtether_kmp.shared.generated.resources.transfer_ingesting_ftp
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -59,7 +58,6 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import coil3.size.Size as CoilSize
 import com.dynast.airtether.model.ColorLabel
 import com.dynast.airtether.model.CullingFlag
 import com.dynast.airtether.model.TetherMediaItem
@@ -68,9 +66,11 @@ import com.dynast.airtether.ui.layout.LocalExpressiveSpacing
 import com.dynast.airtether.ui.layout.expressiveSegmentedItemShape
 import com.dynast.airtether.ui.theme.AirTetherThemeTokens
 import org.jetbrains.compose.resources.stringResource
+import coil3.size.Size as CoilSize
 
 @Composable
 fun FilmstripPanel(
+    modifier: Modifier = Modifier,
     items: List<TetherMediaItem>,
     selectedItemId: String?,
     completedCount: Int,
@@ -83,7 +83,6 @@ fun FilmstripPanel(
     onUpdateRating: (String, Int, Boolean) -> Unit,
     onRetryTransfer: (String) -> Unit,
     bottomContentPadding: Dp = 0.dp,
-    modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val semantic = AirTetherThemeTokens.semanticColors

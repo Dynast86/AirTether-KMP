@@ -1,8 +1,12 @@
 package com.dynast.airtether.ingest
 
+import com.dynast.airtether.core.googledrive.auth.GoogleDriveAuthManager
+import com.dynast.airtether.core.googledrive.sync.GoogleDriveSyncManager
+import com.dynast.airtether.core.nikonptp.protocol.PtpConstants
 import com.dynast.airtether.core.nikonptp.session.NikonSessionManager
 import com.dynast.airtether.core.nikonptp.transport.MockPtpTransport
 import com.dynast.airtether.core.nikonptp.transport.PtpTransport
+import com.dynast.airtether.core.nikonptp.transport.TcpIpPtpTransport
 import com.dynast.airtether.culling.createPlatformCullingRepository
 import com.dynast.airtether.domain.port.CullingRepository
 import com.dynast.airtether.domain.port.PhotoStorage
@@ -60,12 +64,12 @@ object AirTetherRuntime {
         )
     }
 
-    val googleDriveAuthManager: com.dynast.airtether.core.googledrive.auth.GoogleDriveAuthManager by lazy {
-        com.dynast.airtether.core.googledrive.auth.GoogleDriveAuthManager()
+    val googleDriveAuthManager: GoogleDriveAuthManager by lazy {
+        GoogleDriveAuthManager()
     }
 
-    val googleDriveSyncManager: com.dynast.airtether.core.googledrive.sync.GoogleDriveSyncManager by lazy {
-        com.dynast.airtether.core.googledrive.sync.GoogleDriveSyncManager(
+    val googleDriveSyncManager: GoogleDriveSyncManager by lazy {
+        GoogleDriveSyncManager(
             authManager = googleDriveAuthManager,
             scope = ptpScope,
         )
@@ -92,12 +96,12 @@ object AirTetherRuntime {
 
     suspend fun connectWifiPtp(
         host: String,
-        port: Int = com.dynast.airtether.core.nikonptp.protocol.PtpConstants.PTP_IP_DEFAULT_PORT,
+        port: Int = PtpConstants.PTP_IP_DEFAULT_PORT,
         autoStartLiveView: Boolean = true,
     ): Result<Unit> = runCatching {
         val trimmedHost = host.trim()
         require(trimmedHost.isNotEmpty()) { "Camera/Phone IP address cannot be empty" }
-        val transport = com.dynast.airtether.core.nikonptp.transport.TcpIpPtpTransport(
+        val transport = TcpIpPtpTransport(
             host = trimmedHost,
             port = port,
         )

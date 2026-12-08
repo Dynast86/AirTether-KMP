@@ -38,16 +38,16 @@ object CubeLutParser {
         var floatArray: FloatArray? = null
         var floatWriteIndex = 0
 
-        val lines = cubeContent.lineSequence()
-        for (rawLine in lines) {
-            val line = rawLine.trim()
-            if (line.isEmpty() || line.startsWith("#")) continue
+        val activeLines = cubeContent.lineSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("#") }
 
+        for (line in activeLines) {
             when {
                 line.startsWith("TITLE", ignoreCase = true) -> {
                     val firstQuote = line.indexOf('"')
                     val lastQuote = line.lastIndexOf('"')
-                    title = if (firstQuote >= 0 && lastQuote > firstQuote) {
+                    title = if (firstQuote in 0..<lastQuote) {
                         line.substring(firstQuote + 1, lastQuote)
                     } else {
                         line.substringAfter("TITLE").trim()
@@ -65,27 +65,22 @@ object CubeLutParser {
                     floatArray = FloatArray(parsedSize * parsedSize * parsedSize * 3)
                 }
 
-                line.startsWith("DOMAIN_MIN", ignoreCase = true) ||
-                    line.startsWith("DOMAIN_MAX", ignoreCase = true) ||
-                    line.startsWith("LUT_1D_SIZE", ignoreCase = true) -> {
+                IGNORED_HEADER_PREFIXES.any { line.startsWith(it, ignoreCase = true) } -> {
                     // Domain metadata ignored for normalized 0.0..1.0 3D LUT sampling
                 }
 
-                else -> {
-                    val firstChar = line[0]
-                    if (firstChar.isDigit() || firstChar == '-' || firstChar == '+' || firstChar == '.') {
-                        val target = floatArray ?: run {
-                            lutSize = DEFAULT_LUT_SIZE
-                            FloatArray(DEFAULT_LUT_SIZE * DEFAULT_LUT_SIZE * DEFAULT_LUT_SIZE * 3).also {
-                                floatArray = it
-                            }
+                line[0] in NUMERIC_START_CHARS -> {
+                    val target = floatArray ?: run {
+                        lutSize = DEFAULT_LUT_SIZE
+                        FloatArray(DEFAULT_LUT_SIZE * DEFAULT_LUT_SIZE * DEFAULT_LUT_SIZE * 3).also {
+                            floatArray = it
                         }
-                        val tokens = line.split(WHITESPACE_REGEX)
-                        if (tokens.size >= 3 && floatWriteIndex + 2 < target.size) {
-                            target[floatWriteIndex++] = tokens[0].toFloat()
-                            target[floatWriteIndex++] = tokens[1].toFloat()
-                            target[floatWriteIndex++] = tokens[2].toFloat()
-                        }
+                    }
+                    val tokens = line.split(WHITESPACE_REGEX)
+                    if (tokens.size >= 3 && floatWriteIndex + 2 < target.size) {
+                        target[floatWriteIndex++] = tokens[0].toFloat()
+                        target[floatWriteIndex++] = tokens[1].toFloat()
+                        target[floatWriteIndex++] = tokens[2].toFloat()
                     }
                 }
             }
@@ -98,11 +93,10 @@ object CubeLutParser {
             "Expected ${finalFloats.size / 3} RGB entries for LUT_3D_SIZE $lutSize, but parsed ${floatWriteIndex / 3}"
         }
 
-        val directBuffer = allocateDirectFloatBuffer(finalFloats)
         return CubeLutData(
             title = title,
             size = lutSize,
-            rgbBuffer = directBuffer
+            rgbBuffer = allocateDirectFloatBuffer(finalFloats)
         )
     }
 
@@ -196,4 +190,6 @@ object CubeLutParser {
     }
 
     private val WHITESPACE_REGEX = Regex("\\s+")
+    private val IGNORED_HEADER_PREFIXES = listOf("DOMAIN_MIN", "DOMAIN_MAX", "LUT_1D_SIZE")
+    private val NUMERIC_START_CHARS = ('0'..'9').toSet() + setOf('-', '+', '.')
 }

@@ -57,24 +57,36 @@ class FastRawPreviewExtractor : RawPreviewExtractor {
         if (!isRaw) {
             return extractFromJpeg(headerReader)
         }
-
         if (IsobmffCr3Parser.isIsobmff(headerReader)) {
-            val cr3Result = IsobmffCr3Parser.parsePartial(
-                totalLength = totalSize,
-                readSlice = { offset, maxBytes ->
-                    if (offset >= 0L && offset + maxBytes <= headerSlice.size.toLong()) {
-                        headerSlice.copyOfRange(offset.toInt(), (offset + maxBytes).toInt())
-                    } else {
-                        readSlice(offset, maxBytes)
-                    }
-                },
-            )
-            if (cr3Result.previewJpegBytes != null || cr3Result.exif != null) {
-                return ExtractedPreview(cr3Result.previewJpegBytes, cr3Result.exif)
-            }
-            return null
+            return extractCr3FromRandomAccess(totalSize, headerSlice, readSlice)
         }
+        return extractTiffFromRandomAccess(totalSize, headerReader, readSlice)
+    }
 
+    private fun extractCr3FromRandomAccess(
+        totalSize: Long,
+        headerSlice: ByteArray,
+        readSlice: (offset: Long, maxBytes: Int) -> ByteArray?,
+    ): ExtractedPreview? {
+        val cr3Result = IsobmffCr3Parser.parsePartial(
+            totalLength = totalSize,
+            readSlice = { offset, maxBytes ->
+                if (offset >= 0L && offset + maxBytes <= headerSlice.size.toLong()) {
+                    headerSlice.copyOfRange(offset.toInt(), (offset + maxBytes).toInt())
+                } else {
+                    readSlice(offset, maxBytes)
+                }
+            },
+        )
+        if (cr3Result.previewJpegBytes == null && cr3Result.exif == null) return null
+        return ExtractedPreview(cr3Result.previewJpegBytes, cr3Result.exif)
+    }
+
+    private fun extractTiffFromRandomAccess(
+        totalSize: Long,
+        headerReader: BinaryByteReader,
+        readSlice: (offset: Long, maxBytes: Int) -> ByteArray?,
+    ): ExtractedPreview? {
         val located = TiffExifParser.parseWithLocation(
             reader = headerReader,
             extractPreview = true,
@@ -83,20 +95,21 @@ class FastRawPreviewExtractor : RawPreviewExtractor {
         if (located.previewJpegBytes != null) {
             return ExtractedPreview(located.previewJpegBytes, located.exif)
         }
-        val offset = located.previewOffset
-        val length = located.previewLength
-        if (offset != null && length != null && length > 0) {
-            val rangeBytes = readSlice(offset, length)
-            if (rangeBytes != null && rangeBytes.size >= 2 &&
-                (rangeBytes[0].toInt() and 0xFF) == 0xFF &&
-                (rangeBytes[1].toInt() and 0xFF) == 0xD8
-            ) {
-                return ExtractedPreview(rangeBytes, located.exif)
-            }
+        val offset = located.previewOffset ?: return null
+        val length = located.previewLength?.takeIf { it > 0 } ?: return null
+        val rangeBytes = readSlice(offset, length) ?: return null
+        return if (isJpegSoi(rangeBytes)) {
+            ExtractedPreview(rangeBytes, located.exif)
+        } else {
+            null
         }
-        return null
     }
 
+    private fun isJpegSoi(bytes: ByteArray): Boolean {
+        return bytes.size >= 2 &&
+            (bytes[0].toInt() and 0xFF) == 0xFF &&
+            (bytes[1].toInt() and 0xFF) == 0xD8
+    }
 
     fun extractFromBytes(bytes: ByteArray, isRaw: Boolean): ExtractedPreview {
         val reader = BinaryByteReader(bytes)
@@ -122,24 +135,9 @@ class FastRawPreviewExtractor : RawPreviewExtractor {
 
         var offset = 2
         while (reader.inBounds(offset, 4)) {
-            if (reader.u8(offset) != 0xFF) break
-            val marker = reader.u8(offset + 1)
-            if (marker == 0xDA || marker == 0xD9) break // SOS or EOI
-
-            val segmentLength = reader.u16(offset + 2)
-            if (segmentLength < 2 || !reader.inBounds(offset + 2, segmentLength)) break
-
-            if (marker == 0xE1 && segmentLength >= 8) {
-                val header = reader.ascii(offset + 4, 4)
-                if (header == "Exif" && reader.u8(offset + 8) == 0 && reader.u8(offset + 9) == 0) {
-                    val tiffStart = offset + 10
-                    val tiffLen = segmentLength - 8
-                    val tiffReader = reader.subReader(tiffStart, tiffLen)
-                    if (tiffReader != null) {
-                        val parsed = TiffExifParser.parse(tiffReader, extractPreview = false)
-                        return ExtractedPreview(previewJpegBytes = null, exif = parsed.exif)
-                    }
-                }
+            val segmentLength = readJpegSegmentLength(reader, offset) ?: break
+            if (reader.u8(offset + 1) == JPEG_MARKER_APP1) {
+                parseApp1Exif(reader, offset, segmentLength)?.let { return it }
             }
             offset += 2 + segmentLength
         }
@@ -147,8 +145,37 @@ class FastRawPreviewExtractor : RawPreviewExtractor {
         return ExtractedPreview(previewJpegBytes = null, exif = null)
     }
 
+    private fun readJpegSegmentLength(reader: BinaryByteReader, offset: Int): Int? {
+        if (reader.u8(offset) != 0xFF) return null
+        val marker = reader.u8(offset + 1)
+        if (marker == JPEG_MARKER_SOS || marker == JPEG_MARKER_EOI) return null
+
+        val segmentLength = reader.u16(offset + 2)
+        if (segmentLength < 2 || !reader.inBounds(offset + 2, segmentLength)) return null
+        return segmentLength
+    }
+
+    private fun parseApp1Exif(
+        reader: BinaryByteReader,
+        offset: Int,
+        segmentLength: Int,
+    ): ExtractedPreview? {
+        if (segmentLength < 8) return null
+        val isExifHeader = reader.ascii(offset + 4, 4) == "Exif" &&
+            reader.u8(offset + 8) == 0 &&
+            reader.u8(offset + 9) == 0
+        if (!isExifHeader) return null
+
+        val tiffReader = reader.subReader(offset + 10, segmentLength - 8) ?: return null
+        val parsed = TiffExifParser.parse(tiffReader, extractPreview = false)
+        return ExtractedPreview(previewJpegBytes = null, exif = parsed.exif)
+    }
+
     companion object {
         private const val HEADER_SLICE_BYTES = 256 * 1024
         private const val MAX_FALLBACK_FULL_READ_BYTES = 64L * 1024L * 1024L
+        private const val JPEG_MARKER_SOS = 0xDA
+        private const val JPEG_MARKER_EOI = 0xD9
+        private const val JPEG_MARKER_APP1 = 0xE1
     }
 }

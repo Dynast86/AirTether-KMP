@@ -259,9 +259,9 @@ object PtpPacketSerializer {
     fun encodeNikonGetEventPayload(events: List<PtpEventPacket>): ByteArray {
         val buffer = Buffer()
         buffer.writeShortLe(events.size.toShort())
-        for (event in events) {
-            buffer.writeShortLe(event.eventCode.toShort())
-            buffer.writeIntLe(event.parameter.toInt())
+        for ((eventCode, _, parameter) in events) {
+            buffer.writeShortLe(eventCode.toShort())
+            buffer.writeIntLe(parameter.toInt())
         }
         return buffer.readByteArray()
     }

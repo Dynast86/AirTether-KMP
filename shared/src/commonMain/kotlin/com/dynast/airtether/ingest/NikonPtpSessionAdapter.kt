@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Bridges `:core:nikon-ptp`'s [NikonSessionManager] to the shared [PtpSessionManager] port
@@ -59,11 +60,13 @@ class NikonPtpSessionAdapter(
                         _isLiveViewActive.value = state.isLiveViewActive
                         startEventPollingIfNeeded()
                     }
+
                     NikonSessionState.Disconnected, is NikonSessionState.Error -> {
                         _isConnected.value = false
                         _isLiveViewActive.value = false
                         stopEventPolling()
                     }
+
                     NikonSessionState.Connecting -> Unit
                 }
             }
@@ -81,7 +84,7 @@ class NikonPtpSessionAdapter(
         eventPollingJob = scope.launch {
             while (isActive && _isConnected.value) {
                 runCatching { sessionManager.pollNikonEvents() }
-                delay(eventPollingIntervalMs)
+                delay(eventPollingIntervalMs.milliseconds)
             }
         }
     }
@@ -133,9 +136,10 @@ class NikonPtpSessionAdapter(
         var pendingHandle: String? = null
         try {
             val fileName = fetchObjectFileName(objectHandle)
-            val mimeType = if (fileName.substringAfterLast('.', "").equals("jpg", ignoreCase = true) ||
-                fileName.substringAfterLast('.', "").equals("jpeg", ignoreCase = true)
-            ) "image/jpeg" else "application/octet-stream"
+            val mimeType =
+                if (fileName.substringAfterLast('.', "").equals("jpg", ignoreCase = true) ||
+                    fileName.substringAfterLast('.', "").equals("jpeg", ignoreCase = true)
+                ) "image/jpeg" else "application/octet-stream"
 
             _ingestionEvents.emit(
                 IngestionEvent.TransferStarted(
@@ -202,23 +206,23 @@ class NikonPtpSessionAdapter(
         if (!infoResult.isSuccess || infoResult.dataPayload.size <= 53) {
             return "PTP_${objectHandle}.NEF"
         }
-        return parsePtpString(infoResult.dataPayload, offset = 52)
+        return parsePtpString(infoResult.dataPayload)
             .takeIf { it.isNotBlank() } ?: "PTP_${objectHandle}.NEF"
     }
 
-    private fun parsePtpString(data: ByteArray, offset: Int): String {
+    private fun parsePtpString(data: ByteArray, offset: Int = 52): String {
         if (offset >= data.size) return ""
         val charCount = data[offset].toInt() and 0xFF
         if (charCount <= 0) return ""
         val sb = StringBuilder(charCount)
         var pos = offset + 1
-        for (i in 0 until charCount) {
-            if (pos + 1 >= data.size) break
+        repeat(charCount) {
+            if (pos + 1 >= data.size) return sb.toString().trim()
             val lo = data[pos].toInt() and 0xFF
             val hi = data[pos + 1].toInt() and 0xFF
             val code = lo or (hi shl 8)
             pos += 2
-            if (code == 0) break
+            if (code == 0) return sb.toString().trim()
             sb.append(code.toChar())
         }
         return sb.toString().trim()

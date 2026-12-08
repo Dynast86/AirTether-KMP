@@ -111,10 +111,10 @@ import org.jetbrains.compose.resources.stringResource
  */
 @Composable
 fun ProfileAvatarBadge(
+    modifier: Modifier = Modifier,
     userProfile: UserProfile,
     size: Dp,
     showSettingsDot: Boolean = false,
-    modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val platformContext = LocalPlatformContext.current
@@ -397,524 +397,595 @@ fun AirTetherSettingsDialog(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
 
-                    // Card 1: Profile Card (Google-style avatar + name + email + badge)
-                    Surface(
-                        shape = RoundedCornerShape(22.dp),
-                        color = colorScheme.surfaceContainerLowest,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            ProfileAvatarBadge(
-                                userProfile = userProfile,
-                                size = 54.dp,
-                                showSettingsDot = false
-                            )
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Text(
-                                    text = userProfile.displayName
-                                        ?: stringResource(Res.string.settings_guest_name),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = userProfile.email
-                                        ?: stringResource(Res.string.settings_guest_email),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .background(colorScheme.primaryContainer)
-                                        .padding(horizontal = 8.dp, vertical = 2.dp)
-                                ) {
-                                    Text(
-                                        text = if (userProfile.isSignedIn) "Google" else stringResource(Res.string.settings_local_badge),
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = colorScheme.onPrimaryContainer
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // Card 2: Google Account Sign-In / Sign-Out Pill
-                    val isGoogleSignedIn = googleAuthState is GoogleAuthState.SignedIn
-                    val isGoogleAuthenticating = googleAuthState is GoogleAuthState.Authenticating
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = colorScheme.surfaceContainerLowest,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(20.dp))
-                            .clickable(enabled = !isGoogleAuthenticating) {
-                                if (isGoogleSignedIn) {
-                                    onSignOutGoogleDrive()
-                                } else {
-                                    onSignInGoogleDrive()
-                                }
-                            }
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        // Card 1: Profile Card (Google-style avatar + name + email + badge)
+                        Surface(
+                            shape = RoundedCornerShape(22.dp),
+                            color = colorScheme.surfaceContainerLowest,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ProfileAvatarBadge(
+                                    userProfile = userProfile,
+                                    size = 54.dp,
+                                    showSettingsDot = false
+                                )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(22.dp)
-                                            .clip(CircleShape)
-                                            .background(colorScheme.primaryContainer),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = "G",
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = colorScheme.primary
-                                        )
-                                    }
                                     Text(
-                                        text = when {
-                                            isGoogleAuthenticating -> "Google Sign-In..."
-                                            isGoogleSignedIn -> "Google Drive Sign Out"
-                                            else -> stringResource(Res.string.settings_google_signin_button)
-                                        },
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (isGoogleSignedIn) colorScheme.error else colorScheme.onSurface
+                                        text = userProfile.displayName
+                                            ?: stringResource(Res.string.settings_guest_name),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
-                                }
-                                if (isGoogleSignedIn) {
+                                    Text(
+                                        text = userProfile.email
+                                            ?: stringResource(Res.string.settings_guest_email),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
                                     Box(
                                         modifier = Modifier
                                             .clip(CircleShape)
-                                            .background(semantic.successContainer)
+                                            .background(colorScheme.primaryContainer)
                                             .padding(horizontal = 8.dp, vertical = 2.dp)
                                     ) {
                                         Text(
-                                            text = "DRIVE",
-                                            fontSize = 9.sp,
+                                            text = if (userProfile.isSignedIn) "Google" else stringResource(
+                                                Res.string.settings_local_badge
+                                            ),
+                                            fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = semantic.onSuccessContainer
+                                            color = colorScheme.onPrimaryContainer
                                         )
                                     }
                                 }
                             }
-
-                            if (googleAuthState is GoogleAuthState.Error) {
-                                Text(
-                                    text = googleAuthState.message,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = colorScheme.error
-                                )
-                            } else if (!isGoogleOAuthConfigured && !isGoogleSignedIn) {
-                                Text(
-                                    text = "local.properties에 GOOGLE_OAUTH_*_CLIENT_ID를 설정하세요 (docs/GOOGLE_DRIVE_OAUTH_SETUP.md)",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = semantic.warning
-                                )
-                            }
-                        }
-                    }
-
-                    // Group 1: Appearance & Language (Segmented Cards: Theme Mode + Color Harmony + Language)
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        SectionOverline(text = stringResource(Res.string.menu_appearance_header))
-
-                        Surface(
-                            shape = expressiveSegmentedItemShape(index = 0, totalCount = 3, isSelected = false, outerRadius = 18.dp, innerRadius = 4.dp),
-                            color = colorScheme.surfaceContainerLowest,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                ThemeModeSegmentPill(
-                                    icon = "◐",
-                                    label = stringResource(Res.string.theme_auto_short),
-                                    selected = themeMode == ThemeMode.SYSTEM,
-                                    onClick = { onSetThemeMode(ThemeMode.SYSTEM) },
-                                    modifier = Modifier.weight(1f)
-                                )
-                                ThemeModeSegmentPill(
-                                    icon = "☀",
-                                    label = stringResource(Res.string.theme_light_short),
-                                    selected = themeMode == ThemeMode.LIGHT,
-                                    onClick = { onSetThemeMode(ThemeMode.LIGHT) },
-                                    modifier = Modifier.weight(1f)
-                                )
-                                ThemeModeSegmentPill(
-                                    icon = "☾",
-                                    label = stringResource(Res.string.theme_dark_short),
-                                    selected = themeMode == ThemeMode.DARK,
-                                    onClick = { onSetThemeMode(ThemeMode.DARK) },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
                         }
 
+                        // Card 2: Google Account Sign-In / Sign-Out Pill
+                        val isGoogleSignedIn = googleAuthState is GoogleAuthState.SignedIn
+                        val isGoogleAuthenticating =
+                            googleAuthState is GoogleAuthState.Authenticating
                         Surface(
-                            shape = expressiveSegmentedItemShape(index = 1, totalCount = 3, isSelected = false, outerRadius = 18.dp, innerRadius = 4.dp),
+                            shape = RoundedCornerShape(20.dp),
                             color = colorScheme.surfaceContainerLowest,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            SettingsSwitchRow(
-                                title = stringResource(Res.string.theme_color_harmony_title),
-                                subtitle = if (isPlatformDynamicColorSupported) {
-                                    stringResource(Res.string.theme_color_harmony_subtitle_android)
-                                } else {
-                                    stringResource(Res.string.theme_color_harmony_subtitle_default)
-                                },
-                                checked = isDynamicColorEnabled,
-                                onCheckedChange = { onToggleDynamicColor() },
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                            )
-                        }
-
-                        Surface(
-                            shape = expressiveSegmentedItemShape(index = 2, totalCount = 3, isSelected = false, outerRadius = 18.dp, innerRadius = 4.dp),
-                            color = colorScheme.surfaceContainerLowest,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(20.dp))
+                                .clickable(enabled = !isGoogleAuthenticating) {
+                                    if (isGoogleSignedIn) {
+                                        onSignOutGoogleDrive()
+                                    } else {
+                                        onSignInGoogleDrive()
+                                    }
+                                }
                         ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text(
-                                        text = "🌐  ${stringResource(Res.string.settings_language_title)}",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = when (appLanguage) {
-                                            AppLanguage.SYSTEM -> stringResource(Res.string.settings_language_system)
-                                            AppLanguage.KOREAN -> stringResource(Res.string.settings_language_korean)
-                                            AppLanguage.ENGLISH -> stringResource(Res.string.settings_language_english)
-                                        },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(CircleShape)
-                                        .background(colorScheme.surfaceContainerHigh)
-                                        .padding(4.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    ThemeModeSegmentPill(
-                                        icon = "",
-                                        label = stringResource(Res.string.settings_language_system),
-                                        selected = appLanguage == AppLanguage.SYSTEM,
-                                        onClick = { onSetAppLanguage(AppLanguage.SYSTEM) },
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    ThemeModeSegmentPill(
-                                        icon = "",
-                                        label = stringResource(Res.string.settings_language_korean),
-                                        selected = appLanguage == AppLanguage.KOREAN,
-                                        onClick = { onSetAppLanguage(AppLanguage.KOREAN) },
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    ThemeModeSegmentPill(
-                                        icon = "",
-                                        label = stringResource(Res.string.settings_language_english),
-                                        selected = appLanguage == AppLanguage.ENGLISH,
-                                        onClick = { onSetAppLanguage(AppLanguage.ENGLISH) },
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // Group 2: Tethering & Viewer (Segmented Cards)
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        SectionOverline(text = stringResource(Res.string.settings_section_tethering))
-
-                        Surface(
-                            shape = expressiveSegmentedItemShape(index = 0, totalCount = 2, isSelected = false, outerRadius = 18.dp, innerRadius = 4.dp),
-                            color = colorScheme.surfaceContainerLowest,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            SettingsSwitchRow(
-                                title = stringResource(Res.string.settings_live_follow_title),
-                                subtitle = stringResource(Res.string.settings_live_follow_subtitle),
-                                checked = isLiveFollowEnabled,
-                                onCheckedChange = { onToggleLiveFollow() },
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                            )
-                        }
-
-                        Surface(
-                            shape = expressiveSegmentedItemShape(index = 1, totalCount = 2, isSelected = false, outerRadius = 18.dp, innerRadius = 4.dp),
-                            color = colorScheme.surfaceContainerLowest,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            SettingsSwitchRow(
-                                title = stringResource(Res.string.settings_exif_hud_title),
-                                subtitle = stringResource(Res.string.settings_exif_hud_subtitle),
-                                checked = isExifOverlayVisible,
-                                onCheckedChange = { onToggleExifOverlay() },
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                            )
-                        }
-                    }
-
-                    // Group 3: Cloud Backup (Google Drive Sync — drive.file)
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        SectionOverline(text = stringResource(Res.string.settings_section_cloud))
-
-                        Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = colorScheme.surfaceContainerLowest,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "Google Drive Backup",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = colorScheme.onSurface
-                                        )
-                                        Text(
-                                            text = "My Drive / AirTether / $sessionName",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    val badgeText = when {
-                                        isGoogleSignedIn && driveActiveUploadCount > 0 -> "↑$driveActiveUploadCount"
-                                        isGoogleSignedIn && driveSyncSettings.autoUploadEnabled -> "AUTO"
-                                        isGoogleSignedIn -> "READY"
-                                        else -> "OFF"
-                                    }
-                                    val badgeBg = if (isGoogleSignedIn) semantic.successContainer else colorScheme.surfaceContainerHigh
-                                    val badgeFg = if (isGoogleSignedIn) semantic.onSuccessContainer else colorScheme.onSurfaceVariant
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(CircleShape)
-                                            .background(badgeBg)
-                                            .padding(horizontal = 8.dp, vertical = 2.dp)
-                                    ) {
-                                        Text(
-                                            text = badgeText,
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = badgeFg
-                                        )
-                                    }
-                                }
-
-                                SettingsSwitchRow(
-                                    title = "Auto-upload on capture",
-                                    subtitle = if (isGoogleSignedIn) {
-                                        buildString {
-                                            append("Uploaded: $driveUploadedCount • Queue: $driveActiveUploadCount")
-                                            if (driveFailedUploadCount > 0) {
-                                                append(" • Failed: $driveFailedUploadCount")
-                                            }
-                                        }
-                                    } else {
-                                        "RAW / JPG 자동 백업 (로그인 후 활성화)"
-                                    },
-                                    checked = driveSyncSettings.autoUploadEnabled,
-                                    onCheckedChange = { onToggleDriveAutoUpload() },
-                                )
-
-                                // Format Filter Pills (RAW / JPG)
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(CircleShape)
-                                        .background(colorScheme.surfaceContainerHigh)
-                                        .padding(4.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    ThemeModeSegmentPill(
-                                        icon = "",
-                                        label = if (driveSyncSettings.includeRaw) "RAW: ON" else "RAW: OFF",
-                                        selected = driveSyncSettings.includeRaw,
-                                        onClick = {
-                                            onUpdateDriveFormatFilter(!driveSyncSettings.includeRaw, driveSyncSettings.includeJpg)
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    ThemeModeSegmentPill(
-                                        icon = "",
-                                        label = if (driveSyncSettings.includeJpg) "JPG: ON" else "JPG: OFF",
-                                        selected = driveSyncSettings.includeJpg,
-                                        onClick = {
-                                            onUpdateDriveFormatFilter(driveSyncSettings.includeRaw, !driveSyncSettings.includeJpg)
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-
-                                if (isGoogleSignedIn) {
                                     Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .weight(1f)
+                                                .size(22.dp)
                                                 .clip(CircleShape)
-                                                .background(
-                                                    if (hasSelectedCompletedItem) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh
-                                                )
-                                                .clickable(enabled = hasSelectedCompletedItem, onClick = onUploadSelectedToDrive)
-                                                .padding(vertical = 8.dp),
+                                                .background(colorScheme.primaryContainer),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Text(
-                                                text = "Upload Selected",
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = if (hasSelectedCompletedItem) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant
+                                                text = "G",
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = colorScheme.primary
                                             )
                                         }
+                                        Text(
+                                            text = when {
+                                                isGoogleAuthenticating -> "Google Sign-In..."
+                                                isGoogleSignedIn -> "Google Drive Sign Out"
+                                                else -> stringResource(Res.string.settings_google_signin_button)
+                                            },
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (isGoogleSignedIn) colorScheme.error else colorScheme.onSurface
+                                        )
+                                    }
+                                    if (isGoogleSignedIn) {
                                         Box(
                                             modifier = Modifier
-                                                .weight(1f)
                                                 .clip(CircleShape)
                                                 .background(semantic.successContainer)
-                                                .clickable { onUploadRatedToDrive(1) }
-                                                .padding(vertical = 8.dp),
-                                            contentAlignment = Alignment.Center
+                                                .padding(horizontal = 8.dp, vertical = 2.dp)
                                         ) {
                                             Text(
-                                                text = "Upload ★1+",
-                                                fontSize = 11.sp,
+                                                text = "DRIVE",
+                                                fontSize = 9.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = semantic.onSuccessContainer
                                             )
                                         }
                                     }
+                                }
 
-                                    when (val status = selectedDriveUploadStatus) {
-                                        is DriveUploadStatus.Queued -> {
+                                if (googleAuthState is GoogleAuthState.Error) {
+                                    Text(
+                                        text = googleAuthState.message,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colorScheme.error
+                                    )
+                                } else if (!isGoogleOAuthConfigured && !isGoogleSignedIn) {
+                                    Text(
+                                        text = "local.properties에 GOOGLE_OAUTH_*_CLIENT_ID를 설정하세요 (docs/GOOGLE_DRIVE_OAUTH_SETUP.md)",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = semantic.warning
+                                    )
+                                }
+                            }
+                        }
+
+                        // Group 1: Appearance & Language (Segmented Cards: Theme Mode + Color Harmony + Language)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            SectionOverline(text = stringResource(Res.string.menu_appearance_header))
+
+                            Surface(
+                                shape = expressiveSegmentedItemShape(
+                                    index = 0,
+                                    totalCount = 3,
+                                    isSelected = false,
+                                    outerRadius = 18.dp,
+                                    innerRadius = 4.dp
+                                ),
+                                color = colorScheme.surfaceContainerLowest,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    ThemeModeSegmentPill(
+                                        icon = "◐",
+                                        label = stringResource(Res.string.theme_auto_short),
+                                        selected = themeMode == ThemeMode.SYSTEM,
+                                        onClick = { onSetThemeMode(ThemeMode.SYSTEM) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    ThemeModeSegmentPill(
+                                        icon = "☀",
+                                        label = stringResource(Res.string.theme_light_short),
+                                        selected = themeMode == ThemeMode.LIGHT,
+                                        onClick = { onSetThemeMode(ThemeMode.LIGHT) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    ThemeModeSegmentPill(
+                                        icon = "☾",
+                                        label = stringResource(Res.string.theme_dark_short),
+                                        selected = themeMode == ThemeMode.DARK,
+                                        onClick = { onSetThemeMode(ThemeMode.DARK) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                shape = expressiveSegmentedItemShape(
+                                    index = 1,
+                                    totalCount = 3,
+                                    isSelected = false,
+                                    outerRadius = 18.dp,
+                                    innerRadius = 4.dp
+                                ),
+                                color = colorScheme.surfaceContainerLowest,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                SettingsSwitchRow(
+                                    title = stringResource(Res.string.theme_color_harmony_title),
+                                    subtitle = if (isPlatformDynamicColorSupported) {
+                                        stringResource(Res.string.theme_color_harmony_subtitle_android)
+                                    } else {
+                                        stringResource(Res.string.theme_color_harmony_subtitle_default)
+                                    },
+                                    checked = isDynamicColorEnabled,
+                                    onCheckedChange = { onToggleDynamicColor() },
+                                    modifier = Modifier.padding(
+                                        horizontal = 14.dp,
+                                        vertical = 10.dp
+                                    )
+                                )
+                            }
+
+                            Surface(
+                                shape = expressiveSegmentedItemShape(
+                                    index = 2,
+                                    totalCount = 3,
+                                    isSelected = false,
+                                    outerRadius = 18.dp,
+                                    innerRadius = 4.dp
+                                ),
+                                color = colorScheme.surfaceContainerLowest,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "🌐  ${stringResource(Res.string.settings_language_title)}",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = when (appLanguage) {
+                                                AppLanguage.SYSTEM -> stringResource(Res.string.settings_language_system)
+                                                AppLanguage.KOREAN -> stringResource(Res.string.settings_language_korean)
+                                                AppLanguage.ENGLISH -> stringResource(Res.string.settings_language_english)
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(CircleShape)
+                                            .background(colorScheme.surfaceContainerHigh)
+                                            .padding(4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        ThemeModeSegmentPill(
+                                            icon = "",
+                                            label = stringResource(Res.string.settings_language_system),
+                                            selected = appLanguage == AppLanguage.SYSTEM,
+                                            onClick = { onSetAppLanguage(AppLanguage.SYSTEM) },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        ThemeModeSegmentPill(
+                                            icon = "",
+                                            label = stringResource(Res.string.settings_language_korean),
+                                            selected = appLanguage == AppLanguage.KOREAN,
+                                            onClick = { onSetAppLanguage(AppLanguage.KOREAN) },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        ThemeModeSegmentPill(
+                                            icon = "",
+                                            label = stringResource(Res.string.settings_language_english),
+                                            selected = appLanguage == AppLanguage.ENGLISH,
+                                            onClick = { onSetAppLanguage(AppLanguage.ENGLISH) },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Group 2: Tethering & Viewer (Segmented Cards)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            SectionOverline(text = stringResource(Res.string.settings_section_tethering))
+
+                            Surface(
+                                shape = expressiveSegmentedItemShape(
+                                    index = 0,
+                                    totalCount = 2,
+                                    isSelected = false,
+                                    outerRadius = 18.dp,
+                                    innerRadius = 4.dp
+                                ),
+                                color = colorScheme.surfaceContainerLowest,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                SettingsSwitchRow(
+                                    title = stringResource(Res.string.settings_live_follow_title),
+                                    subtitle = stringResource(Res.string.settings_live_follow_subtitle),
+                                    checked = isLiveFollowEnabled,
+                                    onCheckedChange = { onToggleLiveFollow() },
+                                    modifier = Modifier.padding(
+                                        horizontal = 14.dp,
+                                        vertical = 10.dp
+                                    )
+                                )
+                            }
+
+                            Surface(
+                                shape = expressiveSegmentedItemShape(
+                                    index = 1,
+                                    totalCount = 2,
+                                    isSelected = false,
+                                    outerRadius = 18.dp,
+                                    innerRadius = 4.dp
+                                ),
+                                color = colorScheme.surfaceContainerLowest,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                SettingsSwitchRow(
+                                    title = stringResource(Res.string.settings_exif_hud_title),
+                                    subtitle = stringResource(Res.string.settings_exif_hud_subtitle),
+                                    checked = isExifOverlayVisible,
+                                    onCheckedChange = { onToggleExifOverlay() },
+                                    modifier = Modifier.padding(
+                                        horizontal = 14.dp,
+                                        vertical = 10.dp
+                                    )
+                                )
+                            }
+                        }
+
+                        // Group 3: Cloud Backup (Google Drive Sync — drive.file)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            SectionOverline(text = stringResource(Res.string.settings_section_cloud))
+
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = colorScheme.surfaceContainerLowest,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
                                             Text(
-                                                text = "대기 중 (Queued)...",
-                                                fontSize = 11.sp,
+                                                text = "Google Drive Backup",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = colorScheme.onSurface
+                                            )
+                                            Text(
+                                                text = "My Drive / AirTether / $sessionName",
+                                                style = MaterialTheme.typography.labelSmall,
                                                 color = colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
-                                        is DriveUploadStatus.Uploading -> {
-                                            Column(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        val badgeText = when {
+                                            isGoogleSignedIn && driveActiveUploadCount > 0 -> "↑$driveActiveUploadCount"
+                                            isGoogleSignedIn && driveSyncSettings.autoUploadEnabled -> "AUTO"
+                                            isGoogleSignedIn -> "READY"
+                                            else -> "OFF"
+                                        }
+                                        val badgeBg =
+                                            if (isGoogleSignedIn) semantic.successContainer else colorScheme.surfaceContainerHigh
+                                        val badgeFg =
+                                            if (isGoogleSignedIn) semantic.onSuccessContainer else colorScheme.onSurfaceVariant
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background(badgeBg)
+                                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(
+                                                text = badgeText,
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = badgeFg
+                                            )
+                                        }
+                                    }
+
+                                    SettingsSwitchRow(
+                                        title = "Auto-upload on capture",
+                                        subtitle = if (isGoogleSignedIn) {
+                                            buildString {
+                                                append("Uploaded: $driveUploadedCount • Queue: $driveActiveUploadCount")
+                                                if (driveFailedUploadCount > 0) {
+                                                    append(" • Failed: $driveFailedUploadCount")
+                                                }
+                                            }
+                                        } else {
+                                            "RAW / JPG 자동 백업 (로그인 후 활성화)"
+                                        },
+                                        checked = driveSyncSettings.autoUploadEnabled,
+                                        onCheckedChange = { onToggleDriveAutoUpload() },
+                                    )
+
+                                    // Format Filter Pills (RAW / JPG)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(CircleShape)
+                                            .background(colorScheme.surfaceContainerHigh)
+                                            .padding(4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        ThemeModeSegmentPill(
+                                            icon = "",
+                                            label = if (driveSyncSettings.includeRaw) "RAW: ON" else "RAW: OFF",
+                                            selected = driveSyncSettings.includeRaw,
+                                            onClick = {
+                                                onUpdateDriveFormatFilter(
+                                                    !driveSyncSettings.includeRaw,
+                                                    driveSyncSettings.includeJpg
+                                                )
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        ThemeModeSegmentPill(
+                                            icon = "",
+                                            label = if (driveSyncSettings.includeJpg) "JPG: ON" else "JPG: OFF",
+                                            selected = driveSyncSettings.includeJpg,
+                                            onClick = {
+                                                onUpdateDriveFormatFilter(
+                                                    driveSyncSettings.includeRaw,
+                                                    !driveSyncSettings.includeJpg
+                                                )
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+
+                                    if (isGoogleSignedIn) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(CircleShape)
+                                                    .background(
+                                                        if (hasSelectedCompletedItem) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh
+                                                    )
+                                                    .clickable(
+                                                        enabled = hasSelectedCompletedItem,
+                                                        onClick = onUploadSelectedToDrive
+                                                    )
+                                                    .padding(vertical = 8.dp),
+                                                contentAlignment = Alignment.Center
                                             ) {
                                                 Text(
-                                                    text = "업로드 중... ${(status.progress * 100f).toInt().coerceIn(0, 100)}%",
+                                                    text = "Upload Selected",
                                                     fontSize = 11.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = colorScheme.primary,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (hasSelectedCompletedItem) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant
                                                 )
-                                                LinearProgressIndicator(
-                                                    progress = { status.progress.coerceIn(0f, 1f) },
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .height(4.dp)
-                                                        .clip(CircleShape),
+                                            }
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(CircleShape)
+                                                    .background(semantic.successContainer)
+                                                    .clickable { onUploadRatedToDrive(1) }
+                                                    .padding(vertical = 8.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = "Upload ★1+",
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = semantic.onSuccessContainer
                                                 )
                                             }
                                         }
-                                        is DriveUploadStatus.Uploaded -> {
+
+                                        when (val status = selectedDriveUploadStatus) {
+                                            is DriveUploadStatus.Queued -> {
+                                                Text(
+                                                    text = "대기 중 (Queued)...",
+                                                    fontSize = 11.sp,
+                                                    color = colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+
+                                            is DriveUploadStatus.Uploading -> {
+                                                Column(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
+                                                    Text(
+                                                        text = "업로드 중... ${
+                                                            (status.progress * 100f).toInt()
+                                                                .coerceIn(0, 100)
+                                                        }%",
+                                                        fontSize = 11.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = colorScheme.primary,
+                                                    )
+                                                    LinearProgressIndicator(
+                                                        progress = {
+                                                            status.progress.coerceIn(
+                                                                0f,
+                                                                1f
+                                                            )
+                                                        },
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .height(4.dp)
+                                                            .clip(CircleShape),
+                                                    )
+                                                }
+                                            }
+
+                                            is DriveUploadStatus.Uploaded -> {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .clip(RoundedCornerShape(10.dp))
+                                                        .background(
+                                                            semantic.successContainer.copy(
+                                                                alpha = 0.7f
+                                                            )
+                                                        )
+                                                        .padding(
+                                                            horizontal = 10.dp,
+                                                            vertical = 6.dp
+                                                        )
+                                                ) {
+                                                    Text(
+                                                        text = "업로드 완료 (Drive ID: ${status.driveFileId})",
+                                                        fontSize = 11.sp,
+                                                        fontWeight = FontWeight.Medium,
+                                                        color = semantic.onSuccessContainer,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                }
+                                            }
+
+                                            else -> Unit
+                                        }
+
+                                        if (!latestDriveUploadError.isNullOrBlank()) {
                                             Box(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .clip(RoundedCornerShape(10.dp))
-                                                    .background(semantic.successContainer.copy(alpha = 0.7f))
-                                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                                                    .background(colorScheme.errorContainer)
+                                                    .padding(horizontal = 10.dp, vertical = 8.dp)
                                             ) {
-                                                Text(
-                                                    text = "업로드 완료 (Drive ID: ${status.driveFileId})",
-                                                    fontSize = 11.sp,
-                                                    fontWeight = FontWeight.Medium,
-                                                    color = semantic.onSuccessContainer,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
-                                            }
-                                        }
-                                        else -> Unit
-                                    }
-
-                                    if (!latestDriveUploadError.isNullOrBlank()) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(colorScheme.errorContainer)
-                                                .padding(horizontal = 10.dp, vertical = 8.dp)
-                                        ) {
-                                            SelectionContainer {
-                                                Text(
-                                                    text = "업로드 실패: $latestDriveUploadError",
-                                                    fontSize = 11.sp,
-                                                    lineHeight = 15.sp,
-                                                    color = colorScheme.onErrorContainer,
-                                                )
+                                                SelectionContainer {
+                                                    Text(
+                                                        text = "업로드 실패: $latestDriveUploadError",
+                                                        fontSize = 11.sp,
+                                                        lineHeight = 15.sp,
+                                                        color = colorScheme.onErrorContainer,
+                                                    )
+                                                }
                                             }
                                         }
                                     }
                                 }
                             }
                         }
-                    }
                     }
                 }
             }

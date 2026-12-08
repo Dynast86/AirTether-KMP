@@ -27,6 +27,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 class NikonPtpCoreTest {
 
@@ -259,7 +260,7 @@ class NikonPtpCoreTest {
             }
             recordedTransactionIds.add(command.transactionId)
 
-            delay(10L)
+            delay(10L.milliseconds)
 
             if (simulateInitialBusyCount > 0) {
                 simulateInitialBusyCount--

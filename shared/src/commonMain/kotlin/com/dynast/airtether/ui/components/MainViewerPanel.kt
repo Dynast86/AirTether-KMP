@@ -72,7 +72,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -83,7 +82,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -97,7 +95,6 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import coil3.size.Size as CoilSize
 import com.dynast.airtether.domain.port.LiveViewFramePacket
 import com.dynast.airtether.model.ColorLabel
 import com.dynast.airtether.model.CullingFlag
@@ -110,9 +107,11 @@ import com.dynast.airtether.ui.theme.AirTetherThemeTokens
 import com.dynast.airtether.ui.util.decodeImageBitmap
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
+import coil3.size.Size as CoilSize
 
 @Composable
 fun MainViewerPanel(
+    modifier: Modifier = Modifier,
     selectedItem: TetherMediaItem?,
     serverStatus: ServerStatus = ServerStatus.Stopped,
     isExifOverlayVisible: Boolean,
@@ -132,7 +131,6 @@ fun MainViewerPanel(
     onTriggerShutter: () -> Unit,
     onLoadDemoSession: () -> Unit = {},
     bottomOverlayInset: Dp = 0.dp,
-    modifier: Modifier = Modifier
 ) {
     val semantic = AirTetherThemeTokens.semanticColors
     val spacing = LocalExpressiveSpacing.current

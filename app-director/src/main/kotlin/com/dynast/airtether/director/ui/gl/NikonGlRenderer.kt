@@ -18,6 +18,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
+import androidx.core.graphics.createBitmap
 
 /**
  * Production OpenGL ES 3.0 Cinema Assist Renderer for `:app-director`.
@@ -102,7 +103,7 @@ class NikonGlRenderer : GLSurfaceView.Renderer {
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         GLES30.glClearColor(0.03f, 0.03f, 0.04f, 1.0f)
-        programId = buildShaderProgram(VERTEX_SHADER_ES30, FRAGMENT_SHADER_ES30)
+        programId = buildShaderProgram()
 
         videoTextureId = create2dVideoTexture()
         lut3dTextureId = create3dLutTexture()
@@ -266,7 +267,7 @@ class NikonGlRenderer : GLSurfaceView.Renderer {
     private fun uploadSyntheticCinemaTestFrame() {
         val width = 1280
         val height = 720
-        val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val bmp = createBitmap(width, height)
         val canvas = Canvas(bmp)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
@@ -317,8 +318,16 @@ class NikonGlRenderer : GLSurfaceView.Renderer {
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, id)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(
+            GLES30.GL_TEXTURE_2D,
+            GLES30.GL_TEXTURE_WRAP_S,
+            GLES30.GL_CLAMP_TO_EDGE
+        )
+        GLES30.glTexParameteri(
+            GLES30.GL_TEXTURE_2D,
+            GLES30.GL_TEXTURE_WRAP_T,
+            GLES30.GL_CLAMP_TO_EDGE
+        )
         return id
     }
 
@@ -330,13 +339,28 @@ class NikonGlRenderer : GLSurfaceView.Renderer {
         // Trilinear interpolation (GL_LINEAR) across R, G, B axes
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_WRAP_R, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(
+            GLES30.GL_TEXTURE_3D,
+            GLES30.GL_TEXTURE_WRAP_S,
+            GLES30.GL_CLAMP_TO_EDGE
+        )
+        GLES30.glTexParameteri(
+            GLES30.GL_TEXTURE_3D,
+            GLES30.GL_TEXTURE_WRAP_T,
+            GLES30.GL_CLAMP_TO_EDGE
+        )
+        GLES30.glTexParameteri(
+            GLES30.GL_TEXTURE_3D,
+            GLES30.GL_TEXTURE_WRAP_R,
+            GLES30.GL_CLAMP_TO_EDGE
+        )
         return id
     }
 
-    private fun buildShaderProgram(vertexSrc: String, fragmentSrc: String): Int {
+    private fun buildShaderProgram(
+        vertexSrc: String = VERTEX_SHADER_ES30,
+        fragmentSrc: String = FRAGMENT_SHADER_ES30
+    ): Int {
         val vertexShader = compileShader(GLES30.GL_VERTEX_SHADER, vertexSrc)
         val fragmentShader = compileShader(GLES30.GL_FRAGMENT_SHADER, fragmentSrc)
         val program = GLES30.glCreateProgram()
