@@ -88,6 +88,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import coil3.size.Size as CoilSize
 import com.dynast.airtether.core.googledrive.auth.GoogleAuthState
 import com.dynast.airtether.core.googledrive.sync.DriveSyncSettings
 import com.dynast.airtether.core.googledrive.sync.DriveUploadStatus
@@ -98,7 +103,6 @@ import com.dynast.airtether.ui.layout.LocalExpressiveSpacing
 import com.dynast.airtether.ui.layout.expressiveSegmentedItemShape
 import com.dynast.airtether.ui.theme.AirTetherThemeTokens
 import com.dynast.airtether.ui.theme.isPlatformDynamicColorSupported
-import com.dynast.airtether.ui.util.loadImageBitmapFromUri
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -113,10 +117,9 @@ fun ProfileAvatarBadge(
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val avatarBitmap by produceState<ImageBitmap?>(initialValue = null, key1 = userProfile.avatarUrl) {
-        val url = userProfile.avatarUrl
-        value = if (!url.isNullOrBlank()) loadImageBitmapFromUri(url) else null
-    }
+    val platformContext = LocalPlatformContext.current
+    val avatarUrl = userProfile.avatarUrl?.takeIf { it.isNotBlank() }
+    var isLoaded by remember(avatarUrl) { mutableStateOf(false) }
 
     val ringBrush = Brush.sweepGradient(
         colors = listOf(
@@ -142,15 +145,7 @@ fun ProfileAvatarBadge(
                 .background(colorScheme.primaryContainer),
             contentAlignment = Alignment.Center
         ) {
-            val bitmap = avatarBitmap
-            if (bitmap != null) {
-                Image(
-                    bitmap = bitmap,
-                    contentDescription = userProfile.displayName ?: "Profile",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            } else {
+            if (!isLoaded) {
                 val initial = userProfile.displayName
                     ?.trim()
                     ?.firstOrNull()
@@ -168,10 +163,28 @@ fun ProfileAvatarBadge(
                         lineHeightStyle = LineHeightStyle(
                             alignment = LineHeightStyle.Alignment.Center,
                             trim = LineHeightStyle.Trim.Both
-                        )
+                        ),
                     ),
                     color = colorScheme.onPrimaryContainer,
-                    maxLines = 1
+                    maxLines = 1,
+                )
+            }
+
+            if (avatarUrl != null) {
+                val request = remember(avatarUrl, platformContext) {
+                    ImageRequest.Builder(platformContext)
+                        .data(avatarUrl)
+                        .size(CoilSize(192, 192))
+                        .crossfade(true)
+                        .build()
+                }
+                AsyncImage(
+                    model = request,
+                    contentDescription = userProfile.displayName ?: "Profile",
+                    contentScale = ContentScale.Crop,
+                    onSuccess = { isLoaded = true },
+                    onError = { isLoaded = false },
+                    modifier = Modifier.fillMaxSize()
                 )
             }
         }

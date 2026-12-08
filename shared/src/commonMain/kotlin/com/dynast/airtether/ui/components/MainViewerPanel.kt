@@ -93,6 +93,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import coil3.size.Size as CoilSize
 import com.dynast.airtether.domain.port.LiveViewFramePacket
 import com.dynast.airtether.model.ColorLabel
 import com.dynast.airtether.model.CullingFlag
@@ -102,7 +107,6 @@ import com.dynast.airtether.model.TetherMediaItem
 import com.dynast.airtether.model.TransferStatus
 import com.dynast.airtether.ui.layout.LocalExpressiveSpacing
 import com.dynast.airtether.ui.theme.AirTetherThemeTokens
-import com.dynast.airtether.ui.util.ImageBitmapCache
 import com.dynast.airtether.ui.util.decodeImageBitmap
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -433,15 +437,10 @@ private fun EmbeddedPreviewFrame(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val semantic = AirTetherThemeTokens.semanticColors
+    val platformContext = LocalPlatformContext.current
     val accentColor = Color(item.previewAccentHex)
-    val decodedBitmap by produceState<ImageBitmap?>(initialValue = null, key1 = item.displayUri) {
-        val uri = item.displayUri
-        value = if (uri != null) {
-            ImageBitmapCache.load(uri, ImageBitmapCache.VIEWER_MAX_DIM_PX)
-        } else {
-            null
-        }
-    }
+    val uri = item.displayUri
+    var isLoaded by remember(uri) { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -458,15 +457,7 @@ private fun EmbeddedPreviewFrame(
             .border(1.dp, colorScheme.outlineVariant, RoundedCornerShape(16.dp)),
         contentAlignment = Alignment.Center
     ) {
-        val bitmap = decodedBitmap
-        if (bitmap != null) {
-            Image(
-                bitmap = bitmap,
-                contentDescription = item.fileName,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize()
-            )
-        } else {
+        if (!isLoaded) {
             // Simulated High-Speed Embedded Preview Canvas (3:2 Full-Frame Sensor Aspect Ratio)
             Canvas(modifier = Modifier.fillMaxSize()) {
                 drawRect(
@@ -525,6 +516,24 @@ private fun EmbeddedPreviewFrame(
                     style = Stroke(width = 2f)
                 )
             }
+        }
+
+        if (uri != null) {
+            val request = remember(uri, platformContext) {
+                ImageRequest.Builder(platformContext)
+                    .data(uri)
+                    .size(CoilSize(2048, 2048))
+                    .crossfade(false)
+                    .build()
+            }
+            AsyncImage(
+                model = request,
+                contentDescription = item.fileName,
+                contentScale = ContentScale.Fit,
+                onSuccess = { isLoaded = true },
+                onError = { isLoaded = false },
+                modifier = Modifier.fillMaxSize()
+            )
         }
 
         // Center Status / File Overlay inside the frame

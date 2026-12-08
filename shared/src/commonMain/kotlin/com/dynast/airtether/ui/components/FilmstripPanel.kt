@@ -39,13 +39,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
@@ -54,6 +55,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import coil3.size.Size as CoilSize
 import com.dynast.airtether.model.ColorLabel
 import com.dynast.airtether.model.CullingFlag
 import com.dynast.airtether.model.TetherMediaItem
@@ -61,7 +67,6 @@ import com.dynast.airtether.model.TransferStatus
 import com.dynast.airtether.ui.layout.LocalExpressiveSpacing
 import com.dynast.airtether.ui.layout.expressiveSegmentedItemShape
 import com.dynast.airtether.ui.theme.AirTetherThemeTokens
-import com.dynast.airtether.ui.util.ImageBitmapCache
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -600,15 +605,11 @@ private fun ThumbnailPreviewBox(
     isLatest: Boolean
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val platformContext = LocalPlatformContext.current
     val accent = Color(item.previewAccentHex)
-    val thumbnailBitmap by produceState<ImageBitmap?>(initialValue = null, key1 = item.displayUri) {
-        val uri = item.displayUri
-        value = if (uri != null) {
-            ImageBitmapCache.load(uri, ImageBitmapCache.THUMBNAIL_MAX_DIM_PX)
-        } else {
-            null
-        }
-    }
+    val uri = item.displayUri
+    var isLoaded by remember(uri) { mutableStateOf(false) }
+
     Box(
         modifier = Modifier
             .size(width = 74.dp, height = 56.dp)
@@ -623,21 +624,31 @@ private fun ThumbnailPreviewBox(
             ),
         contentAlignment = Alignment.Center
     ) {
-        val bitmap = thumbnailBitmap
-        if (bitmap != null) {
-            Image(
-                bitmap = bitmap,
-                contentDescription = item.fileName,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        } else {
+        if (!isLoaded) {
             Text(
                 text = item.extension,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.ExtraBold,
                 fontFamily = FontFamily.Monospace,
                 color = colorScheme.onSurface
+            )
+        }
+
+        if (uri != null) {
+            val request = remember(uri, platformContext) {
+                ImageRequest.Builder(platformContext)
+                    .data(uri)
+                    .size(CoilSize(256, 256))
+                    .crossfade(true)
+                    .build()
+            }
+            AsyncImage(
+                model = request,
+                contentDescription = item.fileName,
+                contentScale = ContentScale.Crop,
+                onSuccess = { isLoaded = true },
+                onError = { isLoaded = false },
+                modifier = Modifier.fillMaxSize()
             )
         }
 
