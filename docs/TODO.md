@@ -36,9 +36,9 @@
 
 ## P1. 데이터 계층 · 메모리 · 성능 고도화
 
-- [x] **이미지 로딩 및 캐싱 최적화 (다운샘플링 + 멀티티어 LRU 메모리 캐시 도입)**
-  - `ImageBitmapCache` (`LruByteCache` 24MB 썸네일 / 96MB 뷰어 2단계 바이트 예산 + 동시 요청 코얼레싱) 구현.
-  - Android (`BitmapFactory` 2-pass `inSampleSize` + 썸네일 `RGB_565`), JVM/iOS (Skia `Surface` 리샘플링) 적용.
+- [x] **이미지 로딩 및 캐싱 최적화 (Coil 3 Multiplatform 도입)**
+  - `io.coil-kt.coil3:coil-compose:3.3.0` + `coil-network-ktor3` 도입 및 `App.kt`에 `setSingletonImageLoaderFactory` (메모리 캐시 25% + 디스크 캐시 + 크로스페이드) 구성.
+  - `FilmstripPanel` (256px 썸네일), `MainViewerPanel` (2048px 프리뷰), `SettingsDialog` (Google 프로필 아바타)를 `AsyncImage` 기반으로 통합.
 - [ ] **컬링 저장소 Room KMP(SQLite) 전환 및 세션 분리**
   - 현재 `LocalCullingRepository`는 `culling_index.tsv` 전체를 매 변경마다 덮어쓰는 구조.
   - 대량 사진 인덱싱, 필터링/정렬 성능, 동시성 안전성 및 다중 세션 이력 관리를 위해 Room KMP 마이그레이션 검토 및 구현.

@@ -34,4 +34,5 @@ AirTether is an ultra-fast wireless/wired camera tethering viewer application bu
 - Base Branch: `main` must always remain buildable and tested. Never push unverified feature work directly to `main`.
 - Feature / Fix Branches: Branch off the latest `main` using `feature/<topic>`, `fix/<topic>`, or `chore/<topic>`.
 - Merge Rule: Verify locally (`./gradlew :shared:jvmTest` and target platform builds), merge into `main` via Pull Request, and delete the merged branch to keep branch history clean.
+- Language Rule: 커밋 메시지, PR 제목 및 본문 등 모든 Git 기록은 **한국어**로 작성한다 (예: `feat(image): Coil 3 멀티플랫폼 이미지 로더 전환`).
 
