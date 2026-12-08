@@ -1,5 +1,6 @@
 package com.dynast.airtether.model
 
+import androidx.compose.runtime.Immutable
 import com.dynast.airtether.core.googledrive.auth.GoogleAuthState
 import com.dynast.airtether.core.googledrive.sync.DriveSyncSettings
 import com.dynast.airtether.core.googledrive.sync.DriveUploadStatus
@@ -23,6 +24,7 @@ sealed interface TransferStatus {
 /**
  * Essential EXIF metadata parsed directly from embedded TIFF/JPEG headers.
  */
+@Immutable
 data class ExifMetadata(
     val shutterSpeed: String,
     val aperture: String,
@@ -55,6 +57,7 @@ enum class ColorLabel(val xmpName: String, val colorHex: Long) {
 /**
  * Represents a single photo asset ingested during a tethering session.
  */
+@Immutable
 data class TetherMediaItem(
     val id: String,
     val fileName: String,
@@ -80,6 +83,9 @@ data class TetherMediaItem(
     val formatBadge: String
         get() = if (isRaw) "RAW" else "JPG"
 
+    val isMockItem: Boolean
+        get() = id.startsWith(MOCK_ID_PREFIX) || id.startsWith(LEGACY_MOCK_ID_PREFIX)
+
     val formattedFileSize: String
         get() {
             val mb = fileSize / (1024.0 * 1024.0)
@@ -88,6 +94,8 @@ data class TetherMediaItem(
         }
 
     companion object {
+        private const val MOCK_ID_PREFIX = "mock-"
+        private const val LEGACY_MOCK_ID_PREFIX = "item_"
         private val RAW_EXTENSIONS = setOf("ARW", "CR3", "CR2", "NEF", "RAF", "DNG", "ORF", "RW2")
     }
 }
@@ -132,6 +140,7 @@ enum class AppLanguage {
 /**
  * Signed-in user profile (e.g. Google account for Google Photos sync & top-right avatar).
  */
+@Immutable
 data class UserProfile(
     val displayName: String? = null,
     val email: String? = null,
@@ -144,6 +153,7 @@ data class UserProfile(
 /**
  * Single source of truth UI state for the Tethering screen (MVI / UDF).
  */
+@Immutable
 data class TetheringUiState(
     val serverStatus: ServerStatus = ServerStatus.Running(ipAddress = "192.168.43.1", port = 2121),
     val isLiveFollowEnabled: Boolean = true,
@@ -209,5 +219,5 @@ data class TetheringUiState(
                 ?.reason
 
     val hasMockItems: Boolean
-        get() = items.any { it.id.startsWith("mock-") || it.id.startsWith("item_") }
+        get() = items.any { it.isMockItem }
 }

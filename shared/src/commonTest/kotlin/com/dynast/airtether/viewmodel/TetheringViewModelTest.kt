@@ -326,6 +326,106 @@ class TetheringViewModelTest {
         viewModel.onIntent(TetheringIntent.SetAppLanguage(com.dynast.airtether.model.AppLanguage.KOREAN))
         assertEquals(com.dynast.airtether.model.AppLanguage.KOREAN, viewModel.uiState.value.appLanguage)
     }
+
+    @Test
+    fun connectWifiPtpUpdatesEndpointAndErrorState() {
+        var failNext = true
+        val viewModel = TetheringViewModel(
+            autoSimulateInitialTransfer = false,
+            coroutineScope = CoroutineScope(Dispatchers.Unconfined),
+            onConnectWifiPtp = { _, _ ->
+                if (failNext) Result.failure(IllegalStateException("Handshake refused")) else Result.success(Unit)
+            },
+        )
+
+        viewModel.onIntent(TetheringIntent.ConnectWifiPtp(" 192.168.1.50 ", 15740))
+        assertEquals("192.168.1.50:15740", viewModel.uiState.value.ptpEndpointLabel)
+        assertEquals("Handshake refused", viewModel.uiState.value.ptpErrorMessage)
+
+        failNext = false
+        viewModel.onIntent(TetheringIntent.ConnectWifiPtp("192.168.1.50", 15740))
+        assertNull(viewModel.uiState.value.ptpErrorMessage)
+    }
+
+    @Test
+    fun blankSessionNameIsIgnoredAndPersistedItemsRestoreWithPreviewExtraction() {
+        val persistedItem = com.dynast.airtether.model.TetherMediaItem(
+            id = "ftp-1",
+            fileName = "_DSC0001.ARW",
+            fileSize = 50_000_000L,
+            transferStatus = TransferStatus.Completed,
+            localUri = "/tmp/_DSC0001.ARW",
+            exifMetadata = null,
+        )
+        val failedRealItem = com.dynast.airtether.model.TetherMediaItem(
+            id = "ftp-2",
+            fileName = "_DSC0002.ARW",
+            fileSize = 50_000_000L,
+            transferStatus = TransferStatus.Failed("Socket closed"),
+            localUri = null,
+            exifMetadata = null,
+        )
+        val upserted = mutableListOf<com.dynast.airtether.model.TetherMediaItem>()
+        val fakeRepo = object : com.dynast.airtether.domain.port.CullingRepository {
+            override fun observeItems() = kotlinx.coroutines.flow.flowOf(listOf(persistedItem))
+            override suspend fun upsertItem(item: com.dynast.airtether.model.TetherMediaItem) {
+                upserted.add(item)
+            }
+            override suspend fun updateRating(itemId: String, rating: Int) {}
+            override suspend fun updateFlag(itemId: String, flag: CullingFlag) {}
+            override suspend fun updateColorLabel(itemId: String, colorLabel: ColorLabel) {}
+            override suspend fun exportXmpSidecar(item: com.dynast.airtether.model.TetherMediaItem) =
+                Result.success("")
+        }
+        val fakeEvents = kotlinx.coroutines.flow.MutableSharedFlow<IngestionEvent>(extraBufferCapacity = 8)
+        val fakeExtractor = com.dynast.airtether.domain.port.RawPreviewExtractor { _, _ ->
+            com.dynast.airtether.domain.port.ExtractedPreview(
+                previewJpegBytes = byteArrayOf(1, 2, 3),
+                exif = com.dynast.airtether.model.ExifMetadata("1/1000s", "f/2.0", 100, "50mm", "TestCam"),
+            )
+        }
+        val fakeStorage = object : com.dynast.airtether.domain.port.PhotoStorage {
+            override fun updateSessionName(sessionName: String) {}
+            override suspend fun createPendingFile(fileName: String, mimeType: String) = ""
+            override suspend fun writeChunk(pendingHandle: String, bytes: ByteArray, offset: Long) {}
+            override suspend fun commitPendingFile(pendingHandle: String) = ""
+            override suspend fun abortPendingFile(pendingHandle: String) {}
+            override suspend fun savePreviewJpeg(photoId: String, jpegBytes: ByteArray) = "/cache/$photoId.jpg"
+        }
+
+        val viewModel = TetheringViewModel(
+            autoSimulateInitialTransfer = false,
+            coroutineScope = CoroutineScope(Dispatchers.Unconfined),
+            rawPreviewExtractor = fakeExtractor,
+            photoStorage = fakeStorage,
+            cullingRepository = fakeRepo,
+            ptpIngestionEvents = fakeEvents,
+        )
+
+        // Restored persisted item
+        assertEquals(1, viewModel.uiState.value.items.size)
+        assertEquals("ftp-1", viewModel.uiState.value.selectedItemId)
+
+        // Blank session name ignored
+        val previousSession = viewModel.uiState.value.sessionName
+        viewModel.onIntent(TetheringIntent.UpdateSessionName("   "))
+        assertEquals(previousSession, viewModel.uiState.value.sessionName)
+
+        // Real transfer completion triggers preview extraction & persistence
+        assertTrue(fakeEvents.tryEmit(IngestionEvent.TransferStarted(failedRealItem)))
+        // Real failed item does not fake completion on RetryTransfer
+        assertTrue(fakeEvents.tryEmit(IngestionEvent.TransferFailed("ftp-2", "Socket closed")))
+        viewModel.onIntent(TetheringIntent.RetryTransfer("ftp-2"))
+        assertIs<TransferStatus.Failed>(
+            viewModel.uiState.value.items.first { it.id == "ftp-2" }.transferStatus,
+        )
+
+        assertTrue(fakeEvents.tryEmit(IngestionEvent.TransferCompleted("ftp-2", "/tmp/_DSC0002.ARW")))
+        val completed = viewModel.uiState.value.items.first { it.id == "ftp-2" }
+        assertEquals("/cache/ftp-2.jpg", completed.previewUri)
+        assertEquals("TestCam", completed.exifMetadata?.cameraModel)
+        assertTrue(upserted.any { (it.id == "ftp-2") && (it.previewUri == "/cache/ftp-2.jpg") })
+    }
 }
 
 private class FakePtpSessionManager : com.dynast.airtether.domain.port.PtpSessionManager {
