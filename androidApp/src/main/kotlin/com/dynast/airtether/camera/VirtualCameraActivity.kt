@@ -11,11 +11,15 @@ import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
+import android.hardware.camera2.CaptureFailure
+import android.hardware.camera2.CaptureRequest
 import android.media.Image
 import android.media.ImageReader
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
+import android.util.Size
 import android.view.Surface
 import android.view.TextureView
 import android.view.WindowManager
@@ -72,7 +76,9 @@ import androidx.compose.material3.Surface as MaterialSurface
  */
 class VirtualCameraActivity : ComponentActivity() {
 
-    private val ptpServer = VirtualNikonPtpServer()
+    private val ptpServer = VirtualNikonPtpServer(
+        onShutterRequested = { requestStillCapture() },
+    )
     private var hasCameraPermission by mutableStateOf(false)
     private var statusMessage by mutableStateOf("Starting Virtual Nikon PTP/IP Server...")
     private var localIp by mutableStateOf("127.0.0.1")
@@ -82,6 +88,9 @@ class VirtualCameraActivity : ComponentActivity() {
     private var cameraDevice: CameraDevice? = null
     private var captureSession: CameraCaptureSession? = null
     private var imageReader: ImageReader? = null
+    private var stillImageReader: ImageReader? = null
+    private var sensorOrientation: Int = 90
+    private var isFrontFacing: Boolean = false
     private var previewTextureView: TextureView? = null
     private val lastFrameSentMs = AtomicLong(0L)
 
@@ -218,8 +227,10 @@ class VirtualCameraActivity : ComponentActivity() {
                     ) {
                         Button(
                             onClick = {
-                                lifecycleScope.launch {
-                                    ptpServer.captureCurrentFrame()
+                                if (!requestStillCapture()) {
+                                    lifecycleScope.launch {
+                                        ptpServer.captureCurrentFrame()
+                                    }
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(
@@ -266,6 +277,10 @@ class VirtualCameraActivity : ComponentActivity() {
             statusMessage = "No camera found on this device."
             return
         }
+        val characteristics = cameraManager.getCameraCharacteristics(cameraId)
+        sensorOrientation = characteristics.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
+        isFrontFacing = characteristics.get(CameraCharacteristics.LENS_FACING) ==
+            CameraCharacteristics.LENS_FACING_FRONT
 
         val streamWidth = 960
         val streamHeight = 540
@@ -274,7 +289,7 @@ class VirtualCameraActivity : ComponentActivity() {
             val image = ir.acquireLatestImage() ?: return@setOnImageAvailableListener
             image.use { image ->
                 val now = System.currentTimeMillis()
-                // Cap encoding rate to ~25 fps for low-latency Wi-Fi streaming
+                // Cap encoding rate to ~25 fps for low-latency streaming
                 if (now - lastFrameSentMs.get() >= 40L) {
                     lastFrameSentMs.set(now)
                     val jpeg = yuv420ToJpeg(image)
@@ -288,13 +303,33 @@ class VirtualCameraActivity : ComponentActivity() {
         }, handler)
         imageReader = reader
 
+        val stillSize = selectStillJpegSize(characteristics, MAX_STILL_LONG_EDGE_PX)
+        val stillReader = ImageReader.newInstance(
+            stillSize.width,
+            stillSize.height,
+            ImageFormat.JPEG,
+            2,
+        )
+        stillReader.setOnImageAvailableListener({ ir ->
+            val image = ir.acquireLatestImage() ?: return@setOnImageAvailableListener
+            image.use { img ->
+                val buffer = img.planes.firstOrNull()?.buffer ?: return@use
+                val bytes = ByteArray(buffer.remaining())
+                buffer.get(bytes)
+                if (bytes.size >= 2) {
+                    ptpServer.captureCurrentFrameAsync(bytes)
+                }
+            }
+        }, handler)
+        stillImageReader = stillReader
+
         runCatching {
             cameraManager.openCamera(
                 cameraId,
                 object : CameraDevice.StateCallback() {
                     override fun onOpened(camera: CameraDevice) {
                         cameraDevice = camera
-                        createCaptureSession(camera, textureView, reader, handler)
+                        createCaptureSession(camera, textureView, reader, stillReader, handler)
                     }
 
                     override fun onDisconnected(camera: CameraDevice) {
@@ -320,17 +355,20 @@ class VirtualCameraActivity : ComponentActivity() {
         camera: CameraDevice,
         textureView: TextureView,
         reader: ImageReader,
+        stillReader: ImageReader,
         handler: Handler,
     ) {
         val surfaceTexture = textureView.surfaceTexture ?: return
         surfaceTexture.setDefaultBufferSize(960, 540)
         val previewSurface = Surface(surfaceTexture)
-        val targets = listOf(previewSurface, reader.surface)
+        val targets = listOf(previewSurface, reader.surface, stillReader.surface)
 
         try {
             val requestBuilder = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
                 addTarget(previewSurface)
                 addTarget(reader.surface)
+                set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
+                set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
             }
             @Suppress("DEPRECATION")
             camera.createCaptureSession(
@@ -356,6 +394,75 @@ class VirtualCameraActivity : ComponentActivity() {
         }
     }
 
+    private fun requestStillCapture(): Boolean {
+        val camera = cameraDevice ?: return false
+        val session = captureSession ?: return false
+        val stillSurface = stillImageReader?.surface ?: return false
+        val handler = cameraHandler ?: return false
+
+        return runCatching {
+            val captureBuilder = camera.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
+                addTarget(stillSurface)
+                set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
+                set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
+                set(CaptureRequest.JPEG_QUALITY, STILL_JPEG_QUALITY)
+                set(CaptureRequest.JPEG_ORIENTATION, computeJpegOrientation())
+            }
+            session.capture(
+                captureBuilder.build(),
+                object : CameraCaptureSession.CaptureCallback() {
+                    override fun onCaptureFailed(
+                        session: CameraCaptureSession,
+                        request: CaptureRequest,
+                        failure: CaptureFailure,
+                    ) {
+                        // 스틸 캡처 실패 시 최신 라이브뷰 프레임으로 폴백
+                        ptpServer.captureCurrentFrameAsync()
+                    }
+                },
+                handler,
+            )
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun selectStillJpegSize(
+        characteristics: CameraCharacteristics,
+        maxLongEdge: Int,
+    ): Size {
+        val map = characteristics.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+        val sizes = map?.getOutputSizes(ImageFormat.JPEG).orEmpty()
+        if (sizes.isEmpty()) return Size(1920, 1080)
+
+        val capped = sizes.filter { maxOf(it.width, it.height) <= maxLongEdge }
+        return if (capped.isNotEmpty()) {
+            capped.maxByOrNull { it.width.toLong() * it.height.toLong() } ?: Size(1920, 1080)
+        } else {
+            sizes.minByOrNull { it.width.toLong() * it.height.toLong() } ?: Size(1920, 1080)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun computeJpegOrientation(): Int {
+        val rotation = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            display?.rotation ?: Surface.ROTATION_0
+        } else {
+            windowManager.defaultDisplay?.rotation ?: Surface.ROTATION_0
+        }
+        val deviceDegrees = when (rotation) {
+            Surface.ROTATION_0 -> 0
+            Surface.ROTATION_90 -> 90
+            Surface.ROTATION_180 -> 180
+            Surface.ROTATION_270 -> 270
+            else -> 0
+        }
+        return if (isFrontFacing) {
+            (sensorOrientation + deviceDegrees) % 360
+        } else {
+            (sensorOrientation - deviceDegrees + 360) % 360
+        }
+    }
+
     private fun stopCamera() {
         try { captureSession?.close() } catch (_: Exception) {}
         captureSession = null
@@ -363,6 +470,8 @@ class VirtualCameraActivity : ComponentActivity() {
         cameraDevice = null
         try { imageReader?.close() } catch (_: Exception) {}
         imageReader = null
+        try { stillImageReader?.close() } catch (_: Exception) {}
+        stillImageReader = null
         cameraThread?.quitSafely()
         cameraThread = null
         cameraHandler = null
@@ -422,5 +531,10 @@ class VirtualCameraActivity : ComponentActivity() {
             yuvImage.compressToJpeg(Rect(0, 0, width, height), quality, out)
             out.toByteArray()
         }.getOrNull()
+    }
+
+    companion object {
+        private const val MAX_STILL_LONG_EDGE_PX = 2560
+        private const val STILL_JPEG_QUALITY: Byte = 90
     }
 }
