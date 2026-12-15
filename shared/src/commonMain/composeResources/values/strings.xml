@@ -120,7 +120,15 @@
     <string name="liveview_waiting">Waiting for GetLiveViewImage (0x9203) JPEG frames.</string>
     <string name="liveview_badge_res">LIVE VIEW • %1$d×%2$d</string>
     <string name="liveview_badge">LIVE VIEW</string>
+    <string name="liveview_fps">%1$d FPS</string>
+    <string name="liveview_guide_off">GUIDE</string>
+    <string name="liveview_guide_thirds">3×3</string>
+    <string name="liveview_guide_crosshair">CROSS</string>
+    <string name="liveview_fullscreen_enter">FULL</string>
+    <string name="liveview_fullscreen_exit">EXIT</string>
+    <string name="liveview_zoom_badge">%1$d%% • RESET</string>
     <string name="cd_nikon_live_view">Nikon PTP LiveView</string>
+    <string name="cd_liveview_shutter">Trigger camera shutter</string>
 
     <!-- Settings Dialog -->
     <string name="settings_title">Settings</string>
