@@ -40,6 +40,7 @@ sealed interface TetheringIntent {
     data object ToggleServerStatus : TetheringIntent
     data object TogglePtpSession : TetheringIntent
     data object ToggleLiveView : TetheringIntent
+    data class SetLiveViewFps(val option: com.dynast.airtether.domain.port.LiveViewFpsOption) : TetheringIntent
     data object TriggerPtpShutter : TetheringIntent
     data class ConnectWifiPtp(val host: String, val port: Int = 15740) : TetheringIntent
     data object SignInGoogleDrive : TetheringIntent

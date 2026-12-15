@@ -3,6 +3,7 @@ package com.dynast.airtether.ui.components.viewer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
+import com.dynast.airtether.domain.port.LiveViewFpsOption
 import com.dynast.airtether.domain.port.LiveViewFramePacket
 import com.dynast.airtether.model.ColorLabel
 import com.dynast.airtether.model.CullingFlag
@@ -23,6 +24,8 @@ data class ViewerUiState(
     val isPtpConnected: Boolean,
     val isLiveViewActive: Boolean,
     val liveViewFrame: LiveViewFramePacket?,
+    val liveViewFpsOption: LiveViewFpsOption = LiveViewFpsOption.AUTO,
+    val liveViewMeasuredFps: Int = 0,
 )
 
 /**
@@ -38,6 +41,7 @@ data class ViewerActions(
     val onToggleLiveFollow: () -> Unit = {},
     val onToggleExifOverlay: () -> Unit = {},
     val onToggleLiveView: () -> Unit = {},
+    val onSelectLiveViewFps: (LiveViewFpsOption) -> Unit = {},
     val onTriggerShutter: () -> Unit = {},
     val onLoadDemoSession: () -> Unit = {},
 )
@@ -53,6 +57,8 @@ fun TetheringUiState.toViewerUiState(): ViewerUiState = ViewerUiState(
     isPtpConnected = isPtpConnected,
     isLiveViewActive = isLiveViewActive,
     liveViewFrame = liveViewFrame,
+    liveViewFpsOption = liveViewFpsOption,
+    liveViewMeasuredFps = liveViewMeasuredFps,
 )
 
 /**
@@ -77,6 +83,7 @@ fun rememberViewerActions(
         onToggleLiveFollow = { onIntent(TetheringIntent.ToggleLiveFollow) },
         onToggleExifOverlay = { onIntent(TetheringIntent.ToggleExifOverlay) },
         onToggleLiveView = { onIntent(TetheringIntent.ToggleLiveView) },
+        onSelectLiveViewFps = { option -> onIntent(TetheringIntent.SetLiveViewFps(option)) },
         onTriggerShutter = { onIntent(TetheringIntent.TriggerPtpShutter) },
         onLoadDemoSession = { onIntent(TetheringIntent.LoadDemoSession) },
     )

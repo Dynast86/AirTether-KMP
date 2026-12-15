@@ -19,6 +19,12 @@ enum class TargetFrameRate(
         displayFpsLabel = "23.98",
         nikonHeaderCode = 0
     ),
+    FPS_24(
+        fps = 24.0f,
+        intervalNanos = 41_666_667L, // ~41.67 ms
+        displayFpsLabel = "24",
+        nikonHeaderCode = 4
+    ),
     FPS_25(
         fps = 25.0f,
         intervalNanos = 40_000_000L, // 40.00 ms
@@ -31,22 +37,35 @@ enum class TargetFrameRate(
         displayFpsLabel = "29.97",
         nikonHeaderCode = 2
     ),
+    FPS_30(
+        fps = 30.0f,
+        intervalNanos = 33_333_333L, // ~33.33 ms
+        displayFpsLabel = "30",
+        nikonHeaderCode = 5
+    ),
     FPS_59_94(
         fps = 59.94f,
         intervalNanos = 16_683_350L, // ~16.68 ms
         displayFpsLabel = "59.94",
         nikonHeaderCode = 3
+    ),
+    FPS_60(
+        fps = 60.0f,
+        intervalNanos = 16_666_667L, // ~16.67 ms
+        displayFpsLabel = "60",
+        nikonHeaderCode = 6
     );
 
     /**
-     * Returns the effective target interval in nanoseconds, optionally capping `59.94fps` to `29.97fps`
-     * when USB/PTP bus bandwidth is constrained.
+     * Returns the effective target interval in nanoseconds, optionally capping `59.94fps`/`60fps`
+     * to `29.97fps`/`30fps` when USB/PTP bus bandwidth is constrained.
      */
     fun effectiveIntervalNanos(capHighFpsForBandwidth: Boolean = false): Long {
-        return if (this == FPS_59_94 && capHighFpsForBandwidth) {
-            FPS_29_97.intervalNanos
-        } else {
-            intervalNanos
+        if (!capHighFpsForBandwidth) return intervalNanos
+        return when (this) {
+            FPS_59_94 -> FPS_29_97.intervalNanos
+            FPS_60 -> FPS_30.intervalNanos
+            else -> intervalNanos
         }
     }
 
@@ -56,29 +75,44 @@ enum class TargetFrameRate(
             1 -> FPS_25
             2 -> FPS_29_97
             3 -> FPS_59_94
+            4 -> FPS_24
+            5 -> FPS_30
+            6 -> FPS_60
             else -> FPS_23_976
         }
     }
 }
 
 /**
- * Frame pacing synchronization mode selectable from the Director Top HUD.
- * - [AUTO_SYNC]: Automatically follows the camera's configured recording frame rate (`23.976` / `25` / `29.97` / `59.94`).
+ * Frame pacing synchronization mode selectable from the Director Top HUD or Tethering LiveView HUD.
+ * - [AUTO_SYNC]: Automatically follows the camera's configured recording frame rate.
  * - [MANUAL_24P]: Locks polling and display refresh rate to `23.976fps`.
+ * - [MANUAL_24]: Locks polling and display refresh rate to `24fps`.
+ * - [MANUAL_25]: Locks polling and display refresh rate to `25fps`.
  * - [MANUAL_30P]: Locks polling and display refresh rate to `29.97fps`.
+ * - [MANUAL_30]: Locks polling and display refresh rate to `30fps`.
  * - [MANUAL_MAX]: Unlocks `59.94fps` high-speed polling.
+ * - [MANUAL_60]: Locks polling and display refresh rate to `60fps`.
  */
 enum class FramePacingMode(val badgeSuffix: String) {
     AUTO_SYNC("Sync"),
     MANUAL_24P("24p"),
+    MANUAL_24("24"),
+    MANUAL_25("25"),
     MANUAL_30P("30p"),
-    MANUAL_MAX("Max");
+    MANUAL_30("30"),
+    MANUAL_MAX("Max"),
+    MANUAL_60("60");
 
     fun resolveTargetFrameRate(cameraConfiguredRate: TargetFrameRate): TargetFrameRate = when (this) {
         AUTO_SYNC -> cameraConfiguredRate
         MANUAL_24P -> TargetFrameRate.FPS_23_976
+        MANUAL_24 -> TargetFrameRate.FPS_24
+        MANUAL_25 -> TargetFrameRate.FPS_25
         MANUAL_30P -> TargetFrameRate.FPS_29_97
+        MANUAL_30 -> TargetFrameRate.FPS_30
         MANUAL_MAX -> TargetFrameRate.FPS_59_94
+        MANUAL_60 -> TargetFrameRate.FPS_60
     }
 
     fun next(): FramePacingMode = when (this) {
@@ -86,6 +120,7 @@ enum class FramePacingMode(val badgeSuffix: String) {
         MANUAL_24P -> MANUAL_30P
         MANUAL_30P -> MANUAL_MAX
         MANUAL_MAX -> AUTO_SYNC
+        else -> AUTO_SYNC
     }
 }
 

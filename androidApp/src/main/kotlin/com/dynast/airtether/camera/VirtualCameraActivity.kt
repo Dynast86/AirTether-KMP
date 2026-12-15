@@ -19,6 +19,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
+import android.util.Range
 import android.util.Size
 import android.view.Surface
 import android.view.TextureView
@@ -281,6 +282,7 @@ class VirtualCameraActivity : ComponentActivity() {
         sensorOrientation = characteristics.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
         isFrontFacing = characteristics.get(CameraCharacteristics.LENS_FACING) ==
             CameraCharacteristics.LENS_FACING_FRONT
+        val previewFpsRange = selectPreviewFpsRange(characteristics)
 
         val streamWidth = 960
         val streamHeight = 540
@@ -289,8 +291,8 @@ class VirtualCameraActivity : ComponentActivity() {
             val image = ir.acquireLatestImage() ?: return@setOnImageAvailableListener
             image.use { image ->
                 val now = System.currentTimeMillis()
-                // Cap encoding rate to ~25 fps for low-latency streaming
-                if (now - lastFrameSentMs.get() >= 40L) {
+                // Allow up to ~60 fps streaming so client-side FramePacer (24~60 FPS) controls cadence
+                if (now - lastFrameSentMs.get() >= MIN_LIVE_VIEW_FRAME_INTERVAL_MS) {
                     lastFrameSentMs.set(now)
                     val jpeg = yuv420ToJpeg(image)
                     if (jpeg != null) {
@@ -329,7 +331,7 @@ class VirtualCameraActivity : ComponentActivity() {
                 object : CameraDevice.StateCallback() {
                     override fun onOpened(camera: CameraDevice) {
                         cameraDevice = camera
-                        createCaptureSession(camera, textureView, reader, stillReader, handler)
+                        createCaptureSession(camera, textureView, reader, stillReader, previewFpsRange, handler)
                     }
 
                     override fun onDisconnected(camera: CameraDevice) {
@@ -356,6 +358,7 @@ class VirtualCameraActivity : ComponentActivity() {
         textureView: TextureView,
         reader: ImageReader,
         stillReader: ImageReader,
+        previewFpsRange: Range<Int>?,
         handler: Handler,
     ) {
         val surfaceTexture = textureView.surfaceTexture ?: return
@@ -369,6 +372,9 @@ class VirtualCameraActivity : ComponentActivity() {
                 addTarget(reader.surface)
                 set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
                 set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
+                if (previewFpsRange != null) {
+                    set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, previewFpsRange)
+                }
             }
             @Suppress("DEPRECATION")
             camera.createCaptureSession(
@@ -533,8 +539,20 @@ class VirtualCameraActivity : ComponentActivity() {
         }.getOrNull()
     }
 
+    private fun selectPreviewFpsRange(characteristics: CameraCharacteristics): Range<Int>? {
+        val ranges = characteristics.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
+            ?: return null
+        // Prefer ranges with upper bound up to 60fps and highest upper bound, then highest lower bound
+        return ranges
+            .filter { it.upper <= MAX_PREVIEW_FPS }
+            .maxWithOrNull(compareBy<Range<Int>> { it.upper }.thenBy { it.lower })
+            ?: ranges.maxWithOrNull(compareBy<Range<Int>> { it.upper }.thenBy { it.lower })
+    }
+
     companion object {
         private const val MAX_STILL_LONG_EDGE_PX = 2560
         private const val STILL_JPEG_QUALITY: Byte = 90
+        private const val MAX_PREVIEW_FPS = 60
+        private const val MIN_LIVE_VIEW_FRAME_INTERVAL_MS = 16L
     }
 }

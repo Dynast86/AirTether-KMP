@@ -21,10 +21,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import com.dynast.airtether.domain.port.LiveViewFpsOption
 import com.dynast.airtether.domain.port.LiveViewFramePacket
 import com.dynast.airtether.model.ServerStatus
 import com.dynast.airtether.ui.theme.AirTetherAlpha
@@ -113,10 +119,14 @@ internal fun EmptyViewerPlaceholder(
 @Composable
 internal fun LiveViewViewport(
     frame: LiveViewFramePacket?,
+    selectedFpsOption: LiveViewFpsOption = LiveViewFpsOption.AUTO,
+    measuredFps: Int = 0,
+    onSelectFps: (LiveViewFpsOption) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val semantic = AirTetherThemeTokens.semanticColors
+    var fpsMenuExpanded by remember { mutableStateOf(false) }
     val bitmap = remember(frame?.jpegBytes) {
         frame?.jpegBytes?.let { decodeImageBitmap(it) }
     }
@@ -160,31 +170,99 @@ internal fun LiveViewViewport(
         Row(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(AirTetherDimens.Space16)
-                .clip(CircleShape)
-                .background(colorScheme.surfaceContainerHigh.copy(alpha = AirTetherAlpha.SurfaceTranslucent))
-                .padding(horizontal = AirTetherDimens.Space12, vertical = AirTetherDimens.Space6),
+                .padding(AirTetherDimens.Space16),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AirTetherDimens.Space8)
+            horizontalArrangement = Arrangement.spacedBy(AirTetherDimens.Space8),
         ) {
-            Box(
+            Row(
                 modifier = Modifier
-                    .size(AirTetherComponentSize.StatusDotMd)
                     .clip(CircleShape)
-                    .background(semantic.danger)
-            )
-            val resLabel = if (frame != null && frame.width > 0 && frame.height > 0) {
-                stringResource(Res.string.liveview_badge_res, frame.width, frame.height)
-            } else {
-                stringResource(Res.string.liveview_badge)
+                    .background(colorScheme.surfaceContainerHigh.copy(alpha = AirTetherAlpha.SurfaceTranslucent))
+                    .padding(horizontal = AirTetherDimens.Space12, vertical = AirTetherDimens.Space6),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(AirTetherDimens.Space8)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(AirTetherComponentSize.StatusDotMd)
+                        .clip(CircleShape)
+                        .background(semantic.danger)
+                )
+                val resLabel = if (frame != null && frame.width > 0 && frame.height > 0) {
+                    stringResource(Res.string.liveview_badge_res, frame.width, frame.height)
+                } else {
+                    stringResource(Res.string.liveview_badge)
+                }
+                Text(
+                    text = resLabel,
+                    fontSize = AirTetherTextSize.Label,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace,
+                    color = colorScheme.onSurface
+                )
+                if (measuredFps > 0) {
+                    Text(
+                        text = "$measuredFps FPS",
+                        fontSize = AirTetherTextSize.Label,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        color = colorScheme.primary,
+                    )
+                }
             }
-            Text(
-                text = resLabel,
-                fontSize = AirTetherTextSize.Label,
-                fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Monospace,
-                color = colorScheme.onSurface
-            )
+
+            Box {
+                val targetLabel = if (selectedFpsOption == LiveViewFpsOption.AUTO) {
+                    "FPS: Auto ▾"
+                } else {
+                    "${selectedFpsOption.label} FPS ▾"
+                }
+                Row(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(colorScheme.surfaceContainerHigh.copy(alpha = AirTetherAlpha.SurfaceTranslucent))
+                        .border(AirTetherBorder.Hairline, colorScheme.outlineVariant, CircleShape)
+                        .clickable { fpsMenuExpanded = true }
+                        .padding(horizontal = AirTetherDimens.Space12, vertical = AirTetherDimens.Space6),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = targetLabel,
+                        fontSize = AirTetherTextSize.Label,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = FontFamily.Monospace,
+                        color = colorScheme.onSurface,
+                    )
+                }
+
+                DropdownMenu(
+                    expanded = fpsMenuExpanded,
+                    onDismissRequest = { fpsMenuExpanded = false },
+                ) {
+                    LiveViewFpsOption.entries.forEach { option ->
+                        val isSelected = option == selectedFpsOption
+                        val itemText = if (option == LiveViewFpsOption.AUTO) {
+                            "Auto (Sync)"
+                        } else {
+                            "${option.label} FPS"
+                        }
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = if (isSelected) "✓ $itemText" else itemText,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (isSelected) colorScheme.primary else colorScheme.onSurface,
+                                )
+                            },
+                            onClick = {
+                                fpsMenuExpanded = false
+                                onSelectFps(option)
+                            },
+                        )
+                    }
+                }
+            }
         }
     }
 }

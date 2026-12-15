@@ -1,9 +1,11 @@
 package com.dynast.airtether.ingest
 
+import com.dynast.airtether.core.nikonptp.pacing.FramePacingMode
 import com.dynast.airtether.core.nikonptp.protocol.PtpConstants
 import com.dynast.airtether.core.nikonptp.protocol.PtpEventPacket
 import com.dynast.airtether.core.nikonptp.session.NikonSessionManager
 import com.dynast.airtether.core.nikonptp.session.NikonSessionState
+import com.dynast.airtether.domain.port.LiveViewFpsOption
 import com.dynast.airtether.domain.port.LiveViewFramePacket
 import com.dynast.airtether.domain.port.PhotoStorage
 import com.dynast.airtether.domain.port.PtpSessionManager
@@ -26,6 +28,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -46,8 +49,17 @@ class NikonPtpSessionAdapter(
     private val _isLiveViewActive = MutableStateFlow(false)
     override val isLiveViewActive: StateFlow<Boolean> = _isLiveViewActive.asStateFlow()
 
+    private val _liveViewFpsOption = MutableStateFlow(LiveViewFpsOption.AUTO)
+    override val liveViewFpsOption: StateFlow<LiveViewFpsOption> = _liveViewFpsOption.asStateFlow()
+
+    private val _measuredLiveViewFps = MutableStateFlow(0f)
+    override val measuredLiveViewFps: StateFlow<Float> = _measuredLiveViewFps.asStateFlow()
+
     private val _ingestionEvents = MutableSharedFlow<IngestionEvent>(extraBufferCapacity = 64)
     val ingestionEvents: SharedFlow<IngestionEvent> = _ingestionEvents.asSharedFlow()
+
+    private val sessionToken: String = Random.nextInt(0x100000, 0xFFFFFF).toString(16)
+    private var ingestCounter: Long = 0L
 
     private var eventJob: Job? = null
     private var eventPollingJob: Job? = null
@@ -70,6 +82,12 @@ class NikonPtpSessionAdapter(
 
                     NikonSessionState.Connecting -> Unit
                 }
+            }
+        }
+        scope.launch {
+            sessionManager.pacingState.collect { snapshot ->
+                _liveViewFpsOption.value = snapshot.pacingMode.toFpsOption()
+                _measuredLiveViewFps.value = snapshot.measuredFps
             }
         }
         eventJob = scope.launch {
@@ -130,6 +148,20 @@ class NikonPtpSessionAdapter(
         sessionManager.stopLiveView()
     }
 
+    override fun setLiveViewFpsOption(option: LiveViewFpsOption) {
+        val mode = when (option) {
+            LiveViewFpsOption.AUTO -> FramePacingMode.AUTO_SYNC
+            LiveViewFpsOption.FPS_24 -> FramePacingMode.MANUAL_24
+            LiveViewFpsOption.FPS_25 -> FramePacingMode.MANUAL_25
+            LiveViewFpsOption.FPS_29_97 -> FramePacingMode.MANUAL_30P
+            LiveViewFpsOption.FPS_30 -> FramePacingMode.MANUAL_30
+            LiveViewFpsOption.FPS_59_94 -> FramePacingMode.MANUAL_MAX
+            LiveViewFpsOption.FPS_60 -> FramePacingMode.MANUAL_60
+        }
+        sessionManager.setPacingMode(mode)
+        _liveViewFpsOption.value = option
+    }
+
     override suspend fun triggerShutter(): Result<Unit> = runCatching {
         val result = sessionManager.executeWithBusyRetry(PtpConstants.OP_INITIATE_CAPTURE)
         if (!result.isSuccess) {
@@ -145,7 +177,7 @@ class NikonPtpSessionAdapter(
     }
 
     suspend fun ingestObjectHandle(objectHandle: UInt) {
-        val itemId = "ptp-$objectHandle"
+        val itemId = "ptp-$sessionToken-${++ingestCounter}-$objectHandle"
         var pendingHandle: String? = null
         try {
             val fileName = fetchObjectFileName(objectHandle)
@@ -248,5 +280,15 @@ class NikonPtpSessionAdapter(
             sb.append(code.toChar())
         }
         return sb.toString().trim()
+    }
+
+    private fun FramePacingMode.toFpsOption(): LiveViewFpsOption = when (this) {
+        FramePacingMode.AUTO_SYNC -> LiveViewFpsOption.AUTO
+        FramePacingMode.MANUAL_24P, FramePacingMode.MANUAL_24 -> LiveViewFpsOption.FPS_24
+        FramePacingMode.MANUAL_25 -> LiveViewFpsOption.FPS_25
+        FramePacingMode.MANUAL_30P -> LiveViewFpsOption.FPS_29_97
+        FramePacingMode.MANUAL_30 -> LiveViewFpsOption.FPS_30
+        FramePacingMode.MANUAL_MAX -> LiveViewFpsOption.FPS_59_94
+        FramePacingMode.MANUAL_60 -> LiveViewFpsOption.FPS_60
     }
 }

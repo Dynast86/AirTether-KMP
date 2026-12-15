@@ -166,6 +166,9 @@ data class TetheringUiState(
     val isPtpConnected: Boolean = false,
     val isLiveViewActive: Boolean = false,
     val liveViewFrame: LiveViewFramePacket? = null,
+    val liveViewFpsOption: com.dynast.airtether.domain.port.LiveViewFpsOption =
+        com.dynast.airtether.domain.port.LiveViewFpsOption.AUTO,
+    val liveViewMeasuredFps: Int = 0,
     val ptpEndpointLabel: String? = null,
     val ptpErrorMessage: String? = null,
     val googleAuthState: GoogleAuthState = GoogleAuthState.SignedOut,

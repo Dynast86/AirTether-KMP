@@ -97,6 +97,9 @@ fun MainViewerPanel(
         if (state.isLiveViewActive) {
             LiveViewViewport(
                 frame = state.liveViewFrame,
+                selectedFpsOption = state.liveViewFpsOption,
+                measuredFps = state.liveViewMeasuredFps,
+                onSelectFps = actions.onSelectLiveViewFps,
                 modifier = Modifier.fillMaxSize()
             )
         } else if (selectedItem == null) {
