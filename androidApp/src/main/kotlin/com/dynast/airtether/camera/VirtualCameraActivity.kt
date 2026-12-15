@@ -4,7 +4,9 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.graphics.ImageFormat
+import android.graphics.Matrix
 import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.SurfaceTexture
 import android.graphics.YuvImage
 import android.hardware.camera2.CameraCaptureSession
@@ -13,6 +15,7 @@ import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
 import android.media.Image
 import android.media.ImageReader
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
@@ -142,6 +145,7 @@ class VirtualCameraActivity : ComponentActivity() {
                                                 width: Int,
                                                 height: Int
                                             ) {
+                                                configurePreviewTransform(this@apply, width, height)
                                                 tryStartCamera()
                                             }
 
@@ -149,7 +153,9 @@ class VirtualCameraActivity : ComponentActivity() {
                                                 surface: SurfaceTexture,
                                                 width: Int,
                                                 height: Int
-                                            ) = Unit
+                                            ) {
+                                                configurePreviewTransform(this@apply, width, height)
+                                            }
 
                                             override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
                                                 stopCamera()
@@ -266,27 +272,30 @@ class VirtualCameraActivity : ComponentActivity() {
             statusMessage = "No camera found on this device."
             return
         }
+        val characteristics = cameraManager.getCameraCharacteristics(cameraId)
+        val sensorOrientation = characteristics.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
+        val isFrontFacing =
+            characteristics.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_FRONT
 
-        val streamWidth = 960
-        val streamHeight = 540
-        val reader = ImageReader.newInstance(streamWidth, streamHeight, ImageFormat.YUV_420_888, 2)
+        val reader = ImageReader.newInstance(STREAM_WIDTH, STREAM_HEIGHT, ImageFormat.YUV_420_888, 2)
         reader.setOnImageAvailableListener({ ir ->
             val image = ir.acquireLatestImage() ?: return@setOnImageAvailableListener
-            image.use { image ->
+            image.use { img ->
                 val now = System.currentTimeMillis()
                 // Cap encoding rate to ~25 fps for low-latency Wi-Fi streaming
                 if (now - lastFrameSentMs.get() >= 40L) {
                     lastFrameSentMs.set(now)
-                    val jpeg = yuv420ToJpeg(image)
-                    if (jpeg != null) {
-                        val w = image.width
-                        val h = image.height
-                        ptpServer.updateLiveViewFrameAsync(jpeg, w, h)
+                    val rotationDegrees = computeStreamRotationDegrees(sensorOrientation, isFrontFacing)
+                    val encoded = yuv420ToJpeg(img, rotationDegrees = rotationDegrees)
+                    if (encoded != null) {
+                        ptpServer.updateLiveViewFrameAsync(encoded.jpegBytes, encoded.width, encoded.height)
                     }
                 }
             }
         }, handler)
         imageReader = reader
+
+        configurePreviewTransform(textureView, textureView.width, textureView.height)
 
         runCatching {
             cameraManager.openCamera(
@@ -323,7 +332,8 @@ class VirtualCameraActivity : ComponentActivity() {
         handler: Handler,
     ) {
         val surfaceTexture = textureView.surfaceTexture ?: return
-        surfaceTexture.setDefaultBufferSize(960, 540)
+        surfaceTexture.setDefaultBufferSize(STREAM_WIDTH, STREAM_HEIGHT)
+        configurePreviewTransform(textureView, textureView.width, textureView.height)
         val previewSurface = Surface(surfaceTexture)
         val targets = listOf(previewSurface, reader.surface)
 
@@ -376,7 +386,89 @@ class VirtualCameraActivity : ComponentActivity() {
         } ?: ids.firstOrNull()
     }
 
-    private fun yuv420ToJpeg(image: Image, quality: Int = 75): ByteArray? {
+    @Suppress("DEPRECATION")
+    private fun currentDisplayRotation(): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            display?.rotation ?: Surface.ROTATION_0
+        } else {
+            windowManager.defaultDisplay.rotation
+        }
+
+    private fun computeStreamRotationDegrees(
+        sensorOrientation: Int,
+        isFrontFacing: Boolean,
+    ): Int {
+        val displayDegrees = when (currentDisplayRotation()) {
+            Surface.ROTATION_90 -> 90
+            Surface.ROTATION_180 -> 180
+            Surface.ROTATION_270 -> 270
+            else -> 0
+        }
+        return if (isFrontFacing) {
+            (sensorOrientation + displayDegrees) % 360
+        } else {
+            (sensorOrientation - displayDegrees + 360) % 360
+        }
+    }
+
+    private fun configurePreviewTransform(
+        textureView: TextureView,
+        viewWidth: Int,
+        viewHeight: Int,
+    ) {
+        if (viewWidth <= 0 || viewHeight <= 0) return
+        val rotation = currentDisplayRotation()
+        val matrix = Matrix()
+        val viewRect = RectF(0f, 0f, viewWidth.toFloat(), viewHeight.toFloat())
+        val bufferRect = RectF(0f, 0f, STREAM_HEIGHT.toFloat(), STREAM_WIDTH.toFloat())
+        val centerX = viewRect.centerX()
+        val centerY = viewRect.centerY()
+
+        when (rotation) {
+            Surface.ROTATION_90, Surface.ROTATION_270 -> {
+                bufferRect.offset(centerX - bufferRect.centerX(), centerY - bufferRect.centerY())
+                matrix.setRectToRect(viewRect, bufferRect, Matrix.ScaleToFit.FILL)
+                val scale = maxOf(
+                    viewHeight.toFloat() / STREAM_HEIGHT,
+                    viewWidth.toFloat() / STREAM_WIDTH,
+                )
+                matrix.postScale(scale, scale, centerX, centerY)
+                matrix.postRotate(90f * (rotation - 2), centerX, centerY)
+            }
+
+            Surface.ROTATION_180 -> {
+                matrix.postRotate(180f, centerX, centerY)
+            }
+
+            else -> {
+                val scaleX = viewWidth.toFloat() / STREAM_HEIGHT.toFloat()
+                val scaleY = viewHeight.toFloat() / STREAM_WIDTH.toFloat()
+                val scale = maxOf(scaleX, scaleY)
+                matrix.setScale(
+                    (STREAM_HEIGHT * scale) / viewWidth,
+                    (STREAM_WIDTH * scale) / viewHeight,
+                    centerX,
+                    centerY,
+                )
+            }
+        }
+
+        textureView.post {
+            textureView.setTransform(matrix)
+        }
+    }
+
+    private data class EncodedFrame(
+        val jpegBytes: ByteArray,
+        val width: Int,
+        val height: Int,
+    )
+
+    private fun yuv420ToJpeg(
+        image: Image,
+        rotationDegrees: Int = 0,
+        quality: Int = 75,
+    ): EncodedFrame? {
         return runCatching {
             val width = image.width
             val height = image.height
@@ -417,10 +509,117 @@ class VirtualCameraActivity : ComponentActivity() {
                 }
             }
 
-            val yuvImage = YuvImage(nv21, ImageFormat.NV21, width, height, null)
+            val rotatedNv21: ByteArray
+            val outWidth: Int
+            val outHeight: Int
+            when (rotationDegrees % 360) {
+                90 -> {
+                    rotatedNv21 = rotateNv21Clockwise90(nv21, width, height)
+                    outWidth = height
+                    outHeight = width
+                }
+
+                180 -> {
+                    rotatedNv21 = rotateNv21Clockwise180(nv21, width, height)
+                    outWidth = width
+                    outHeight = height
+                }
+
+                270 -> {
+                    rotatedNv21 = rotateNv21Clockwise270(nv21, width, height)
+                    outWidth = height
+                    outHeight = width
+                }
+
+                else -> {
+                    rotatedNv21 = nv21
+                    outWidth = width
+                    outHeight = height
+                }
+            }
+
+            val yuvImage = YuvImage(rotatedNv21, ImageFormat.NV21, outWidth, outHeight, null)
             val out = ByteArrayOutputStream()
-            yuvImage.compressToJpeg(Rect(0, 0, width, height), quality, out)
-            out.toByteArray()
+            yuvImage.compressToJpeg(Rect(0, 0, outWidth, outHeight), quality, out)
+            EncodedFrame(jpegBytes = out.toByteArray(), width = outWidth, height = outHeight)
         }.getOrNull()
+    }
+
+    private fun rotateNv21Clockwise90(src: ByteArray, width: Int, height: Int): ByteArray {
+        val dst = ByteArray(src.size)
+        val ySize = width * height
+        for (y in 0 until height) {
+            val dstCol = height - 1 - y
+            val srcRowOffset = y * width
+            for (x in 0 until width) {
+                dst[x * height + dstCol] = src[srcRowOffset + x]
+            }
+        }
+        val cw = width / 2
+        val ch = height / 2
+        for (cy in 0 until ch) {
+            val dstCol = ch - 1 - cy
+            val srcRowOffset = ySize + cy * width
+            for (cx in 0 until cw) {
+                val srcIdx = srcRowOffset + cx * 2
+                val dstIdx = ySize + (cx * ch + dstCol) * 2
+                dst[dstIdx] = src[srcIdx]
+                dst[dstIdx + 1] = src[srcIdx + 1]
+            }
+        }
+        return dst
+    }
+
+    private fun rotateNv21Clockwise180(src: ByteArray, width: Int, height: Int): ByteArray {
+        val dst = ByteArray(src.size)
+        val ySize = width * height
+        for (y in 0 until height) {
+            val srcRowOffset = y * width
+            val dstRowOffset = (height - 1 - y) * width
+            for (x in 0 until width) {
+                dst[dstRowOffset + (width - 1 - x)] = src[srcRowOffset + x]
+            }
+        }
+        val cw = width / 2
+        val ch = height / 2
+        for (cy in 0 until ch) {
+            val srcRowOffset = ySize + cy * width
+            val dstRowOffset = ySize + (ch - 1 - cy) * width
+            for (cx in 0 until cw) {
+                val srcIdx = srcRowOffset + cx * 2
+                val dstIdx = dstRowOffset + (cw - 1 - cx) * 2
+                dst[dstIdx] = src[srcIdx]
+                dst[dstIdx + 1] = src[srcIdx + 1]
+            }
+        }
+        return dst
+    }
+
+    private fun rotateNv21Clockwise270(src: ByteArray, width: Int, height: Int): ByteArray {
+        val dst = ByteArray(src.size)
+        val ySize = width * height
+        for (y in 0 until height) {
+            val srcRowOffset = y * width
+            for (x in 0 until width) {
+                dst[(width - 1 - x) * height + y] = src[srcRowOffset + x]
+            }
+        }
+        val cw = width / 2
+        val ch = height / 2
+        for (cy in 0 until ch) {
+            val srcRowOffset = ySize + cy * width
+            for (cx in 0 until cw) {
+                val srcIdx = srcRowOffset + cx * 2
+                val dstIdx = ySize + ((cw - 1 - cx) * ch + cy) * 2
+                dst[dstIdx] = src[srcIdx]
+                dst[dstIdx + 1] = src[srcIdx + 1]
+            }
+        }
+        return dst
+    }
+
+    companion object {
+        private const val STREAM_WIDTH = 960
+        private const val STREAM_HEIGHT = 540
     }
 }
