@@ -77,4 +77,72 @@ class VirtualNikonPtpServerTest {
             }
         }
     }
+
+    @Test
+    fun asyncStillCaptureHookPublishesStillJpegWithoutBlockingLiveView() = runBlocking {
+        withTimeout(15_000.milliseconds) {
+            val previewJpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0x01, 0x02, 0xFF.toByte(), 0xD9.toByte())
+            val stillJpeg = byteArrayOf(
+                0xFF.toByte(), 0xD8.toByte(),
+                0xFF.toByte(), 0xE1.toByte(), 0x00, 0x04, 0x45, 0x78,
+                0xFF.toByte(), 0xD9.toByte(),
+            )
+            var shutterTriggered = false
+            lateinit var server: VirtualNikonPtpServer
+            server = VirtualNikonPtpServer(
+                bindHost = "127.0.0.1",
+                ioDispatcher = Dispatchers.IO,
+                onShutterRequested = {
+                    shutterTriggered = true
+                    true
+                },
+            )
+            val clientScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+            val port = server.start(port = 0).getOrThrow()
+            val transport = TcpIpPtpTransport(
+                host = "127.0.0.1",
+                port = port,
+                ioDispatcher = Dispatchers.IO,
+            )
+            val session = NikonSessionManager(
+                transport = transport,
+                scope = clientScope,
+            )
+
+            try {
+                server.updateLiveViewFrame(previewJpeg, width = 960, height = 540)
+                assertTrue(session.openSession(sessionId = 2u))
+                assertTrue(session.startLiveView())
+
+                val shutterRes = session.executeWithBusyRetry(PtpConstants.OP_INITIATE_CAPTURE)
+                assertTrue(shutterRes.isSuccess)
+                assertTrue(shutterTriggered)
+
+                // LiveView remains responsive before async still capture completes
+                val liveFrame = session.fetchSingleLiveViewFrame().getOrThrow()
+                assertContentEquals(previewJpeg, liveFrame.jpegBytes)
+                assertTrue(session.pollNikonEvents().isEmpty())
+
+                // Publish async still JPEG (as Camera2 ImageReader would)
+                server.captureCurrentFrame(stillJpeg)
+
+                val events = session.pollNikonEvents()
+                val addedEvent = events.firstOrNull {
+                    it.eventCode == PtpConstants.EVT_NIKON_OBJECT_ADDED_IN_SDRAM
+                }
+                assertTrue(addedEvent != null && addedEvent.parameter > 0u)
+
+                val objectRes = session.executeWithBusyRetry(
+                    opCode = PtpConstants.OP_GET_OBJECT,
+                    params = listOf(addedEvent.parameter),
+                )
+                assertTrue(objectRes.isSuccess)
+                assertContentEquals(stillJpeg, objectRes.dataPayload)
+            } finally {
+                session.closeSession()
+                clientScope.cancel()
+                server.stop()
+            }
+        }
+    }
 }

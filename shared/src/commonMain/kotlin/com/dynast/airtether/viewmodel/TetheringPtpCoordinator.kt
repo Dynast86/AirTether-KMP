@@ -57,6 +57,19 @@ internal class TetheringPtpCoordinator(
                 }
             }
         }
+        scope.launch {
+            ptp.liveViewFpsOption.collect { option ->
+                uiState.update { state -> state.copy(liveViewFpsOption = option) }
+            }
+        }
+        scope.launch {
+            ptp.measuredLiveViewFps.collect { measured ->
+                val rounded = measured.toInt().coerceAtLeast(0)
+                uiState.update { state ->
+                    if (state.liveViewMeasuredFps == rounded) state else state.copy(liveViewMeasuredFps = rounded)
+                }
+            }
+        }
     }
 
     fun toggleSession() {
@@ -80,6 +93,11 @@ internal class TetheringPtpCoordinator(
                 ptp.startLiveView()
             }
         }
+    }
+
+    fun setLiveViewFps(option: com.dynast.airtether.domain.port.LiveViewFpsOption) {
+        uiState.update { it.copy(liveViewFpsOption = option) }
+        ptpSessionManager?.setLiveViewFpsOption(option)
     }
 
     fun triggerShutter() {

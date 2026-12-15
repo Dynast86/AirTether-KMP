@@ -44,6 +44,7 @@ import kotlinx.coroutines.withContext
 class VirtualNikonPtpServer(
     private val bindHost: String = "0.0.0.0",
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val onShutterRequested: (() -> Boolean)? = null,
 ) {
     private data class LiveFrameSnapshot(
         val jpegBytes: ByteArray,
@@ -176,6 +177,17 @@ class VirtualNikonPtpServer(
         }
     }
 
+    /**
+     * Dispatches a capture publication on the server's internal [ioDispatcher] scope
+     * (e.g., from an Android Camera2 `ImageReader` callback thread).
+     */
+    fun captureCurrentFrameAsync(overrideJpegBytes: ByteArray? = null) {
+        if (overrideJpegBytes != null && overrideJpegBytes.size < 2) return
+        scope.launch {
+            captureCurrentFrame(overrideJpegBytes)
+        }
+    }
+
     private suspend fun handleClient(socket: Socket) {
         _connectedClients.update { it + 1 }
         try {
@@ -232,7 +244,10 @@ class VirtualNikonPtpServer(
             PtpConstants.OP_NIKON_INITIATE_CAPTURE_REC_IN_SDRAM,
             PtpConstants.OP_INITIATE_CAPTURE,
             PtpConstants.OP_NIKON_INITIATE_CAPTURE_REC_IN_MEDIA -> {
-                captureCurrentFrame()
+                val handledAsync = runCatching { onShutterRequested?.invoke() == true }.getOrDefault(false)
+                if (!handledAsync) {
+                    captureCurrentFrame()
+                }
                 sendResponse(writeChannel, PtpConstants.RES_OK, command.transactionId)
             }
 

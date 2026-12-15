@@ -36,6 +36,7 @@ object AirTetherAlpha {
     val GridLine = 0.08f
     val PreviewAccentSoft = 0.22f
     val PreviewGradient = 0.35f
+    val GuideLine = 0.40f
     val ThumbAccent = 0.42f
     val DisabledDot = 0.45f
     val FailedCard = 0.45f
@@ -112,8 +113,10 @@ object AirTetherComponentSize {
     val SettingsMiniAvatar = 28.dp
     val CloseButton = 32.dp
     val TopBarAvatar = 38.dp
+    val ShutterButtonInner = 50.dp
     val SettingsProfileAvatar = 54.dp
     val SettingsHeaderHeight = 52.dp
+    val ShutterButtonOuter = 64.dp
     val SettingsPopoverWidth = 360.dp
     val SettingsPopoverMaxWidth = 380.dp
     val ThumbWidth = 74.dp

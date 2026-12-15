@@ -426,6 +426,59 @@ class TetheringViewModelTest {
         assertEquals("TestCam", completed.exifMetadata?.cameraModel)
         assertTrue(upserted.any { (it.id == "ftp-2") && (it.previewUri == "/cache/ftp-2.jpg") })
     }
+
+    @Test
+    fun duplicateTransferStartedReplacesExistingItemWithoutDuplicateKeys() {
+        val fakeEvents = kotlinx.coroutines.flow.MutableSharedFlow<IngestionEvent>(extraBufferCapacity = 8)
+        val viewModel = TetheringViewModel(
+            autoSimulateInitialTransfer = false,
+            coroutineScope = CoroutineScope(Dispatchers.Unconfined),
+            ptpIngestionEvents = fakeEvents,
+        )
+
+        val first = com.dynast.airtether.model.TetherMediaItem(
+            id = "ptp-4097",
+            fileName = "PHONE_0001.JPG",
+            fileSize = 100L,
+            transferStatus = TransferStatus.Completed,
+            localUri = "/tmp/old.jpg",
+            exifMetadata = null,
+        )
+        val second = first.copy(
+            fileSize = 2048L,
+            transferStatus = TransferStatus.Transferring(0f),
+            localUri = null,
+        )
+
+        assertTrue(fakeEvents.tryEmit(IngestionEvent.TransferStarted(first)))
+        assertTrue(fakeEvents.tryEmit(IngestionEvent.TransferStarted(second)))
+
+        assertEquals(1, viewModel.uiState.value.items.count { it.id == "ptp-4097" })
+        assertEquals(2048L, viewModel.uiState.value.items.first().fileSize)
+    }
+
+    @Test
+    fun setLiveViewFpsUpdatesUiStateAndForwardsToPtpSession() {
+        val fakePtp = FakePtpSessionManager()
+        val viewModel = TetheringViewModel(
+            autoSimulateInitialTransfer = false,
+            coroutineScope = CoroutineScope(Dispatchers.Unconfined),
+            ptpSessionManager = fakePtp,
+        )
+
+        viewModel.onIntent(
+            TetheringIntent.SetLiveViewFps(com.dynast.airtether.domain.port.LiveViewFpsOption.FPS_60)
+        )
+
+        assertEquals(
+            com.dynast.airtether.domain.port.LiveViewFpsOption.FPS_60,
+            viewModel.uiState.value.liveViewFpsOption,
+        )
+        assertEquals(
+            com.dynast.airtether.domain.port.LiveViewFpsOption.FPS_60,
+            fakePtp.selectedFpsOption,
+        )
+    }
 }
 
 private class FakePtpSessionManager : com.dynast.airtether.domain.port.PtpSessionManager {
@@ -435,8 +488,14 @@ private class FakePtpSessionManager : com.dynast.airtether.domain.port.PtpSessio
     private val _isLiveViewActive = kotlinx.coroutines.flow.MutableStateFlow(false)
     override val isLiveViewActive = _isLiveViewActive
 
+    private val _liveViewFpsOption = kotlinx.coroutines.flow.MutableStateFlow(
+        com.dynast.airtether.domain.port.LiveViewFpsOption.AUTO
+    )
+    override val liveViewFpsOption = _liveViewFpsOption
+
     private val frames = kotlinx.coroutines.flow.MutableSharedFlow<com.dynast.airtether.domain.port.LiveViewFramePacket>()
     var shutterCount = 0
+    var selectedFpsOption = com.dynast.airtether.domain.port.LiveViewFpsOption.AUTO
 
     override suspend fun openSession(): Result<Unit> {
         _isConnected.value = true
@@ -457,6 +516,11 @@ private class FakePtpSessionManager : com.dynast.airtether.domain.port.PtpSessio
 
     override suspend fun stopLiveView() {
         _isLiveViewActive.value = false
+    }
+
+    override fun setLiveViewFpsOption(option: com.dynast.airtether.domain.port.LiveViewFpsOption) {
+        selectedFpsOption = option
+        _liveViewFpsOption.value = option
     }
 
     override suspend fun triggerShutter(): Result<Unit> {

@@ -1,7 +1,21 @@
 package com.dynast.airtether.domain.port
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * Selectable LiveView target frame rate options in the Tethering UI.
+ */
+enum class LiveViewFpsOption(val label: String) {
+    AUTO("Auto"),
+    FPS_24("24"),
+    FPS_25("25"),
+    FPS_29_97("29.97"),
+    FPS_30("30"),
+    FPS_59_94("59.94"),
+    FPS_60("60"),
+}
 
 data class LiveViewFramePacket(
     val jpegBytes: ByteArray,
@@ -36,6 +50,10 @@ data class LiveViewFramePacket(
 interface PtpSessionManager {
     val isConnected: StateFlow<Boolean>
     val isLiveViewActive: StateFlow<Boolean>
+    val liveViewFpsOption: StateFlow<LiveViewFpsOption>
+        get() = MutableStateFlow(LiveViewFpsOption.AUTO)
+    val measuredLiveViewFps: StateFlow<Float>
+        get() = MutableStateFlow(0f)
 
     suspend fun openSession(): Result<Unit>
     suspend fun closeSession()
@@ -43,6 +61,7 @@ interface PtpSessionManager {
     fun observeLiveViewFrames(): Flow<LiveViewFramePacket>
     suspend fun startLiveView(): Result<Unit>
     suspend fun stopLiveView()
+    fun setLiveViewFpsOption(option: LiveViewFpsOption) {}
 
     suspend fun triggerShutter(): Result<Unit>
 }

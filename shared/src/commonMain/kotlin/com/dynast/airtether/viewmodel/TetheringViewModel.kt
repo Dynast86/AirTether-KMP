@@ -143,6 +143,7 @@ class TetheringViewModel(
             TetheringIntent.ToggleServerStatus -> handleToggleServerStatus()
             TetheringIntent.TogglePtpSession -> ptpCoordinator.toggleSession()
             TetheringIntent.ToggleLiveView -> ptpCoordinator.toggleLiveView()
+            is TetheringIntent.SetLiveViewFps -> ptpCoordinator.setLiveViewFps(intent.option)
             TetheringIntent.TriggerPtpShutter -> ptpCoordinator.triggerShutter()
             is TetheringIntent.ConnectWifiPtp -> ptpCoordinator.connectWifiPtp(intent.host, intent.port)
             TetheringIntent.SignInGoogleDrive -> driveCoordinator.signIn()
@@ -194,7 +195,7 @@ class TetheringViewModel(
 
     private fun handleTransferStarted(event: IngestionEvent.TransferStarted) {
         _uiState.update { state ->
-            val updatedItems = listOf(event.item) + state.items
+            val updatedItems = listOf(event.item) + state.items.filterNot { it.id == event.item.id }
             val nextSelectedId = if (state.isLiveFollowEnabled) {
                 event.item.id
             } else {
