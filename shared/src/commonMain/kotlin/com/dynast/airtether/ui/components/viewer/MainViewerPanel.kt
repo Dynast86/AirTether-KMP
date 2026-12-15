@@ -53,6 +53,8 @@ fun MainViewerPanel(
     modifier: Modifier = Modifier,
     zoomToggleTrigger: Int = 0,
     bottomOverlayInset: Dp = 0.dp,
+    isLiveViewImmersive: Boolean = false,
+    onToggleLiveViewImmersive: () -> Unit = {},
 ) {
     val semantic = AirTetherThemeTokens.semanticColors
     val spacing = LocalExpressiveSpacing.current
@@ -97,6 +99,13 @@ fun MainViewerPanel(
         if (state.isLiveViewActive) {
             LiveViewViewport(
                 frame = state.liveViewFrame,
+                isPtpConnected = state.isPtpConnected,
+                ptpEndpointLabel = state.ptpEndpointLabel,
+                ptpErrorMessage = state.ptpErrorMessage,
+                isImmersive = isLiveViewImmersive,
+                onToggleImmersive = onToggleLiveViewImmersive,
+                onTriggerShutter = actions.onTriggerShutter,
+                bottomOverlayInset = if (isLiveViewImmersive) 0.dp else bottomOverlayInset,
                 modifier = Modifier.fillMaxSize()
             )
         } else if (selectedItem == null) {
@@ -166,40 +175,45 @@ fun MainViewerPanel(
             )
         }
 
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(
+        AnimatedVisibility(
+            visible = !(state.isLiveViewActive && isLiveViewImmersive),
+            enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
+            exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 }),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            Column(
+                modifier = Modifier.padding(
                     start = spacing.paneInnerPadding,
                     end = spacing.paneInnerPadding,
                     bottom = spacing.paneInnerPadding + bottomOverlayInset
                 ),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(AirTetherDimens.Space8)
-        ) {
-            if (!state.isLiveViewActive && selectedItem != null) {
-                AnimatedVisibility(
-                    visible = state.isExifOverlayVisible,
-                    enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
-                    exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 })
-                ) {
-                    FloatingExifBar(item = selectedItem)
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(AirTetherDimens.Space8)
+            ) {
+                if (!state.isLiveViewActive && selectedItem != null) {
+                    AnimatedVisibility(
+                        visible = state.isExifOverlayVisible,
+                        enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
+                        exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 })
+                    ) {
+                        FloatingExifBar(item = selectedItem)
+                    }
                 }
-            }
 
-            ViewerFloatingToolbar(
-                isLiveViewActive = state.isLiveViewActive,
-                isPtpConnected = state.isPtpConnected,
-                isLiveFollowEnabled = state.isLiveFollowEnabled,
-                isExifOverlayVisible = state.isExifOverlayVisible,
-                isZoomed = scale > AirTetherViewerDefaults.ZoomThreshold,
-                canZoom = !state.isLiveViewActive && selectedItem != null,
-                onToggleLiveView = actions.onToggleLiveView,
-                onTriggerShutter = actions.onTriggerShutter,
-                onToggleLiveFollow = actions.onToggleLiveFollow,
-                onToggleExifOverlay = actions.onToggleExifOverlay,
-                onToggleZoom = toggleZoom
-            )
+                ViewerFloatingToolbar(
+                    isLiveViewActive = state.isLiveViewActive,
+                    isPtpConnected = state.isPtpConnected,
+                    isLiveFollowEnabled = state.isLiveFollowEnabled,
+                    isExifOverlayVisible = state.isExifOverlayVisible,
+                    isZoomed = scale > AirTetherViewerDefaults.ZoomThreshold,
+                    canZoom = !state.isLiveViewActive && selectedItem != null,
+                    onToggleLiveView = actions.onToggleLiveView,
+                    onTriggerShutter = actions.onTriggerShutter,
+                    onToggleLiveFollow = actions.onToggleLiveFollow,
+                    onToggleExifOverlay = actions.onToggleExifOverlay,
+                    onToggleZoom = toggleZoom
+                )
+            }
         }
     }
 }

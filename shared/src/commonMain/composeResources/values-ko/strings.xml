@@ -120,7 +120,15 @@
     <string name="liveview_waiting">GetLiveViewImage (0x9203) JPEG 프레임 대기 중.</string>
     <string name="liveview_badge_res">라이브뷰 • %1$d×%2$d</string>
     <string name="liveview_badge">라이브뷰</string>
+    <string name="liveview_fps">%1$d FPS</string>
+    <string name="liveview_guide_off">가이드</string>
+    <string name="liveview_guide_thirds">3×3</string>
+    <string name="liveview_guide_crosshair">십자선</string>
+    <string name="liveview_fullscreen_enter">전체화면</string>
+    <string name="liveview_fullscreen_exit">종료</string>
+    <string name="liveview_zoom_badge">%1$d%% • 초기화</string>
     <string name="cd_nikon_live_view">Nikon PTP 라이브뷰</string>
+    <string name="cd_liveview_shutter">카메라 셔터 촬영</string>
 
     <!-- Settings Dialog -->
     <string name="settings_title">설정</string>

@@ -23,6 +23,8 @@ data class ViewerUiState(
     val isPtpConnected: Boolean,
     val isLiveViewActive: Boolean,
     val liveViewFrame: LiveViewFramePacket?,
+    val ptpEndpointLabel: String? = null,
+    val ptpErrorMessage: String? = null,
 )
 
 /**
@@ -53,6 +55,8 @@ fun TetheringUiState.toViewerUiState(): ViewerUiState = ViewerUiState(
     isPtpConnected = isPtpConnected,
     isLiveViewActive = isLiveViewActive,
     liveViewFrame = liveViewFrame,
+    ptpEndpointLabel = ptpEndpointLabel,
+    ptpErrorMessage = ptpErrorMessage,
 )
 
 /**

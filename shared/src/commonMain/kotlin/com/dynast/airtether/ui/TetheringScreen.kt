@@ -1,5 +1,12 @@
 package com.dynast.airtether.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
@@ -29,8 +36,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dynast.airtether.model.TetheringUiState
@@ -50,6 +59,7 @@ import com.dynast.airtether.ui.layout.LocalExpressiveSpacing
 import com.dynast.airtether.ui.layout.MaterialBreakpoint
 import com.dynast.airtether.ui.layout.expressiveSpacingFor
 import com.dynast.airtether.ui.theme.AirTetherDimens
+import com.dynast.airtether.ui.util.KeepScreenOnEffect
 import com.dynast.airtether.viewmodel.TetheringIntent
 import com.dynast.airtether.viewmodel.TetheringViewModel
 
@@ -94,6 +104,15 @@ fun TetheringScreenContent(
     val focusRequester = remember { FocusRequester() }
     var zoomToggleTrigger by remember { mutableIntStateOf(0) }
     var isSettingsOpen by remember { mutableStateOf(false) }
+    var isLiveViewImmersive by remember { mutableStateOf(false) }
+
+    KeepScreenOnEffect(enabled = uiState.isLiveViewActive)
+
+    LaunchedEffect(uiState.isLiveViewActive) {
+        if (!uiState.isLiveViewActive) {
+            isLiveViewImmersive = false
+        }
+    }
 
     LaunchedEffect(Unit) {
         try {
@@ -113,6 +132,7 @@ fun TetheringScreenContent(
         selectedItemId = uiState.selectedItem?.id,
         onIntent = onIntent,
     )
+    val hideChromeForLiveView = uiState.isLiveViewActive && isLiveViewImmersive
 
     BoxWithConstraints(
         modifier = modifier
@@ -142,6 +162,12 @@ fun TetheringScreenContent(
         var isDraggingDivider by remember { mutableStateOf(false) }
         var compactPane by remember { mutableStateOf(CompactPane.VIEWER) }
 
+        LaunchedEffect(uiState.isLiveViewActive) {
+            if (uiState.isLiveViewActive) {
+                compactPane = CompactPane.VIEWER
+            }
+        }
+
         val twoPaneFilmstripActions = rememberFilmstripActions(onIntent = onIntent)
         val compactFilmstripActions = rememberFilmstripActions(
             onIntent = onIntent,
@@ -158,16 +184,22 @@ fun TetheringScreenContent(
             }
 
             Column(modifier = Modifier.fillMaxSize()) {
-                TetheringTopBar(
-                    state = uiState.toTopBarUiState(),
-                    actions = topBarActions,
-                    modifier = Modifier.padding(
-                        start = spacing.windowMargin,
-                        end = spacing.windowMargin,
-                        top = AirTetherDimens.Space12,
-                        bottom = AirTetherDimens.Space12
+                AnimatedVisibility(
+                    visible = !hideChromeForLiveView,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically(),
+                ) {
+                    TetheringTopBar(
+                        state = uiState.toTopBarUiState(),
+                        actions = topBarActions,
+                        modifier = Modifier.padding(
+                            start = spacing.windowMargin,
+                            end = spacing.windowMargin,
+                            top = AirTetherDimens.Space12,
+                            bottom = AirTetherDimens.Space12
+                        )
                     )
-                )
+                }
 
                 if (breakpoint.isTwoPane) {
                     val availableWidthPx = with(density) {
@@ -221,6 +253,8 @@ fun TetheringScreenContent(
                             state = uiState.toViewerUiState(),
                             actions = viewerActions,
                             zoomToggleTrigger = zoomToggleTrigger,
+                            isLiveViewImmersive = isLiveViewImmersive,
+                            onToggleLiveViewImmersive = { isLiveViewImmersive = !isLiveViewImmersive },
                             modifier = Modifier
                                 .weight(1f - filmstripFraction)
                                 .fillMaxHeight()
@@ -228,14 +262,17 @@ fun TetheringScreenContent(
                         )
                     }
                 } else {
+                    val compactMargin = if (hideChromeForLiveView) 0.dp else spacing.windowMargin
+                    val compactShape = if (hideChromeForLiveView) RectangleShape else paneShape
+
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
                             .padding(
-                                start = spacing.windowMargin,
-                                end = spacing.windowMargin,
-                                bottom = spacing.windowMargin
+                                start = compactMargin,
+                                end = compactMargin,
+                                bottom = compactMargin
                             )
                     ) {
                         when (compactPane) {
@@ -244,10 +281,16 @@ fun TetheringScreenContent(
                                     state = uiState.toViewerUiState(),
                                     actions = viewerActions,
                                     zoomToggleTrigger = zoomToggleTrigger,
-                                    bottomOverlayInset = AirTetherDimens.CompactViewerBottomInset,
+                                    bottomOverlayInset = if (hideChromeForLiveView) {
+                                        0.dp
+                                    } else {
+                                        AirTetherDimens.CompactViewerBottomInset
+                                    },
+                                    isLiveViewImmersive = isLiveViewImmersive,
+                                    onToggleLiveViewImmersive = { isLiveViewImmersive = !isLiveViewImmersive },
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .clip(paneShape)
+                                        .clip(compactShape)
                                 )
                             }
 
@@ -263,25 +306,30 @@ fun TetheringScreenContent(
                             }
                         }
 
-                        CompactFloatingNavBar(
-                            activePane = compactPane,
-                            isLiveViewActive = uiState.isLiveViewActive,
-                            itemCount = uiState.visibleItems.size,
-                            onSelectViewer = {
-                                if (uiState.isLiveViewActive) {
+                        AnimatedVisibility(
+                            visible = !hideChromeForLiveView,
+                            enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
+                            exit = fadeOut() + slideOutVertically(targetOffsetY = { it }),
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                        ) {
+                            CompactFloatingNavBar(
+                                activePane = compactPane,
+                                isLiveViewActive = uiState.isLiveViewActive,
+                                itemCount = uiState.visibleItems.size,
+                                onSelectViewer = {
+                                    if (uiState.isLiveViewActive) {
+                                        onIntent(TetheringIntent.ToggleLiveView)
+                                    }
+                                    compactPane = CompactPane.VIEWER
+                                },
+                                onSelectFilmstrip = { compactPane = CompactPane.FILMSTRIP },
+                                onToggleLiveView = {
+                                    compactPane = CompactPane.VIEWER
                                     onIntent(TetheringIntent.ToggleLiveView)
-                                }
-                                compactPane = CompactPane.VIEWER
-                            },
-                            onSelectFilmstrip = { compactPane = CompactPane.FILMSTRIP },
-                            onToggleLiveView = {
-                                compactPane = CompactPane.VIEWER
-                                onIntent(TetheringIntent.ToggleLiveView)
-                            },
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(bottom = AirTetherDimens.Space12)
-                        )
+                                },
+                                modifier = Modifier.padding(bottom = AirTetherDimens.Space12)
+                            )
+                        }
                     }
                 }
             }
